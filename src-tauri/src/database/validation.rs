@@ -1,6 +1,8 @@
 use super::CreateQuestionInput;
 
-const QUESTION_TYPES: [&str; 5] = ["single", "multiple", "boolean", "fill", "short"];
+const QUESTION_TYPES: [&str; 6] = ["single", "multiple", "boolean", "fill", "short", "coding"];
+
+const GRADING_MODES: [&str; 3] = ["auto", "ai", "ai_run"];
 
 pub fn default_if_blank(value: &str, default_value: &str) -> String {
     let trimmed = value.trim();
@@ -43,6 +45,21 @@ pub fn normalize_description(description: Option<String>) -> Option<String> {
     })
 }
 
+pub fn normalize_bank_category(
+    subject: Option<String>,
+    chapter: Option<String>,
+) -> Result<(Option<String>, Option<String>), String> {
+    let subject = normalize_description(subject);
+    let chapter = normalize_description(chapter);
+    if [&subject, &chapter].into_iter().flatten().any(|name| name.chars().count() > 50) {
+        return Err("科目和章节名称不能超过50字符".to_string());
+    }
+    if chapter.is_some() && subject.is_none() {
+        return Err("请先填写章节所属的科目".to_string());
+    }
+    Ok((subject, chapter))
+}
+
 pub fn validate_bank_name(name: &str) -> Result<String, String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -71,8 +88,20 @@ pub fn validate_question(question: &CreateQuestionInput) -> Result<(), String> {
         "boolean" => validate_boolean(question),
         "fill" => validate_fill_blank(question),
         "short" => validate_short_answer(question),
+        "coding" => validate_coding(question),
         _ => Err("无效的题型".to_string()),
     }
+}
+
+fn validate_coding(question: &CreateQuestionInput) -> Result<(), String> {
+    // 编程题：参考答案（answer）允许为空（可仅凭 rubric 走 AI 批改）；
+    // 如提供 grading_mode，必须为合法值。
+    if let Some(mode) = question.grading_mode.as_deref() {
+        if !GRADING_MODES.contains(&mode) {
+            return Err("无效的批改模式（auto / ai / ai_run）".to_string());
+        }
+    }
+    Ok(())
 }
 
 fn choice_options(question: &CreateQuestionInput) -> Result<&Vec<serde_json::Value>, String> {
@@ -160,6 +189,28 @@ fn validate_boolean(question: &CreateQuestionInput) -> Result<(), String> {
 }
 
 fn validate_fill_blank(question: &CreateQuestionInput) -> Result<(), String> {
+    let meta = question.source_meta.as_ref();
+    if let Some(variants) = meta.and_then(|meta| meta.get("fill_answers")) {
+        let count = meta
+            .and_then(|meta| meta["blank_count"].as_u64())
+            .and_then(|count| usize::try_from(count).ok())
+            .filter(|count| *count > 0)
+            .unwrap_or_else(|| count_fill_blanks(&question.content));
+        let rows = variants.as_array().ok_or("每空的可接受答案必须为列表")?;
+        if count == 0 || rows.len() != count {
+            return Err("可接受答案的空栏数量与题干不匹配".into());
+        }
+        for (index, row) in rows.iter().enumerate() {
+            if !row.as_array().is_some_and(|values| {
+                !values.is_empty() && values.iter().all(|value| {
+                    value.as_str().is_some_and(|text| !text.trim().is_empty())
+                })
+            }) {
+                return Err(format!("第 {} 空至少需要一个非空答案", index + 1));
+            }
+        }
+        return Ok(());
+    }
     let blank_count = count_fill_blanks(&question.content);
     if blank_count == 0 {
         return Err("填空题题干中必须包含至少一个空栏标记（_、___、＿＿、（ ）或( )）".to_string());
@@ -247,4 +298,13 @@ pub fn options_to_json(options: &Option<serde_json::Value>) -> Result<Option<Str
         .map(serde_json::to_string)
         .transpose()
         .map_err(|error| format!("序列化选项失败: {error}"))
+}
+
+/// 将任意 JSON 字段序列化为可存储的 TEXT（NULL 透传）。
+pub fn json_value_to_text(value: &Option<serde_json::Value>) -> Result<Option<String>, String> {
+    value
+        .as_ref()
+        .map(serde_json::to_string)
+        .transpose()
+        .map_err(|error| format!("序列化 JSON 字段失败: {error}"))
 }

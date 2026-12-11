@@ -5,6 +5,7 @@ import {
   Download,
   Edit,
   Filter,
+  History,
   Plus,
   ScanSearch,
   Search,
@@ -41,6 +42,7 @@ const typeMap: Record<QuestionType, { label: string }> = {
   boolean: { label: '判断题' },
   fill: { label: '填空题' },
   short: { label: '简答题' },
+  coding: { label: '编程题' },
 };
 
 type TypeFilterValue = QuestionType | 'all';
@@ -62,7 +64,6 @@ type QuestionListPanelProps = Pick<
   | 'setSearchInput'
   | 'submitting'
   | 'exporting'
-  | 'csvImporting'
   | 'deleteQuestionsDialogOpen'
   | 'setDeleteQuestionsDialogOpen'
   | 'editQuestionDialogOpen'
@@ -79,7 +80,6 @@ type QuestionListPanelProps = Pick<
   | 'handleOpenEditQuestion'
   | 'handleDeleteSingleQuestion'
   | 'handleExportBank'
-  | 'handleCsvImport'
   | 'handleSaveEditQuestion'
   | 'clearSelection'
   | 'duplicateDialogOpen'
@@ -103,7 +103,6 @@ const QuestionListPanel = ({
   setSearchInput,
   submitting,
   exporting,
-  csvImporting,
   deleteQuestionsDialogOpen,
   setDeleteQuestionsDialogOpen,
   editQuestionDialogOpen,
@@ -120,7 +119,6 @@ const QuestionListPanel = ({
   handleOpenEditQuestion,
   handleDeleteSingleQuestion,
   handleExportBank,
-  handleCsvImport,
   handleSaveEditQuestion,
   clearSelection,
   duplicateDialogOpen,
@@ -149,21 +147,33 @@ const QuestionListPanel = ({
     <div className="space-y-6">
       <PageHeader
         title={selectedBank.name}
-        subtitle={selectedBank.description || '暂无描述'}
+        subtitle={
+          [selectedBank.subject, selectedBank.chapter, selectedBank.description]
+            .filter(Boolean)
+            .join(' / ') || undefined
+        }
         actions={
           <>
-            <NavLink to={`/manual-entry?bankId=${selectedBank.id}`}>
+            <NavLink
+              to={'/practice-history/' + selectedBank.id}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <History size={16} />
+              答题日志
+            </NavLink>
+            <NavLink to={'/supplement-answers/' + selectedBank.id}>
+              <ActionButton size="sm" variant="secondary">
+                补入批改页
+              </ActionButton>
+            </NavLink>
+            <NavLink to={`/import/manual?bankId=${selectedBank.id}`}>
               <ActionButton icon={Plus}>手动录入</ActionButton>
             </NavLink>
-            <ActionButton
-              variant="secondary"
-              icon={Upload}
-              onClick={handleCsvImport}
-              disabled={csvImporting}
-              loading={csvImporting}
-            >
-              {csvImporting ? '导入中...' : 'CSV导入'}
-            </ActionButton>
+            <NavLink to={'/import/csv?bankId=' + selectedBank.id}>
+              <ActionButton variant="secondary" icon={Upload}>
+                导入题目
+              </ActionButton>
+            </NavLink>
             <ActionButton
               variant="secondary"
               icon={ScanSearch}
@@ -224,6 +234,7 @@ const QuestionListPanel = ({
                 <option value="multiple">多选题</option>
                 <option value="boolean">判断题</option>
                 <option value="fill">填空题</option>
+                <option value="coding">编程题</option>
                 <option value="short">简答题</option>
               </SelectInput>
             </div>

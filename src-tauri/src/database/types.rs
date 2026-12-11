@@ -6,6 +6,8 @@ pub struct QuestionBank {
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
+    pub subject: Option<String>,
+    pub chapter: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub question_count: i64,
@@ -18,9 +20,17 @@ pub struct Question {
     pub bank_id: i64,
     pub r#type: String,
     pub content: String,
+    pub code: Option<String>,
     pub options: Option<serde_json::Value>,
     pub answer: String,
     pub analysis: Option<String>,
+    pub sub_questions: Option<serde_json::Value>,
+    pub points: Option<f64>,
+    pub source_qid: Option<String>,
+    pub source_meta: Option<serde_json::Value>,
+    pub tags: Option<serde_json::Value>,
+    pub grading_mode: Option<String>,
+    pub rubric: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -30,6 +40,8 @@ pub struct Question {
 pub struct CreateQuestionBankInput {
     pub name: String,
     pub description: Option<String>,
+    pub subject: Option<String>,
+    pub chapter: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -37,9 +49,17 @@ pub struct CreateQuestionBankInput {
 pub struct CreateQuestionInput {
     pub r#type: String,
     pub content: String,
+    pub code: Option<String>,
     pub options: Option<serde_json::Value>,
     pub answer: String,
     pub analysis: Option<String>,
+    pub sub_questions: Option<serde_json::Value>,
+    pub points: Option<f64>,
+    pub source_qid: Option<String>,
+    pub source_meta: Option<serde_json::Value>,
+    pub tags: Option<serde_json::Value>,
+    pub grading_mode: Option<String>,
+    pub rubric: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -79,6 +99,83 @@ pub struct PracticeRecord {
     pub created_at: String,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeAttemptInput {
+    pub attempt_key: String,
+    pub mode: String,
+    pub status: String,
+    pub started_at: String,
+    pub finished_at: String,
+    pub duration_ms: i64,
+    pub questions: Vec<PracticeAttemptQuestion>,
+    #[serde(default)]
+    pub self_assessments: Vec<SelfAssessment>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeAttemptQuestion {
+    pub bank_id: i64,
+    pub question_id: i64,
+    pub position: i64,
+    pub snapshot: serde_json::Value,
+    pub answer: Option<serde_json::Value>,
+    pub outcome: String,
+    pub is_correct: Option<bool>,
+    pub first_answer_at: Option<String>,
+    pub last_answer_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeAttemptReview {
+    pub attempt_key: String,
+    pub mode: String,
+    pub status: String,
+    pub started_at: String,
+    pub finished_at: String,
+    pub duration_ms: i64,
+    pub questions: Vec<PracticeAttemptQuestion>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeAttemptSummary {
+    pub id: i64,
+    pub bank_count: i64,
+    pub attempt_key: String,
+    pub mode: String,
+    pub status: String,
+    pub started_at: String,
+    pub finished_at: String,
+    pub duration_ms: i64,
+    pub total: i64,
+    pub answered: i64,
+    pub graded: i64,
+    pub correct: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeTypeStat {
+    pub question_type: String,
+    pub seen: i64,
+    pub answered: i64,
+    pub graded: i64,
+    pub correct: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeHistory {
+    pub sessions: Vec<PracticeAttemptSummary>,
+    pub total_sessions: i64,
+    pub completed_sessions: i64,
+    pub average_duration_ms: i64,
+    pub by_type: Vec<PracticeTypeStat>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PracticeStats {
@@ -99,6 +196,7 @@ pub struct TypeDistribution {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DashboardStats {
+    pub completed_attempts: i64,
     pub total_questions: i64,
     pub today_questions: i64,
     pub week_questions: i64,
@@ -201,4 +299,30 @@ pub struct ChatHistory {
     pub prompt_id: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SelfAssessment {
+    pub question_id: i64,
+    pub score: Option<f64>,
+    pub note: String,
+    #[serde(default)]
+    pub checked_points: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExamTemplate {
+    pub name: String,
+    pub bank_ids: Vec<i64>,
+    pub minutes: u32,
+    pub quotas: Vec<ExamQuota>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ExamQuota {
+    pub kind: String,
+    pub count: u32,
+    pub points: f64,
 }

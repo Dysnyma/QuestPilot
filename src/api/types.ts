@@ -20,6 +20,8 @@ export type AiParseResult = z.infer<typeof AiParseResultSchema>;
 export interface CreateQuestionBankInput {
   name: string;
   description?: string;
+  subject?: string;
+  chapter?: string;
 }
 
 export interface CreateQuestionInput {
@@ -29,6 +31,7 @@ export interface CreateQuestionInput {
   options?: QuestionOption[] | null;
   answer: string;
   analysis?: string | null;
+  sourceMeta?: Record<string, unknown> | null;
 }
 
 export interface PaginatedResult<T> {
@@ -46,6 +49,7 @@ export interface QueryOptions {
 }
 
 export interface DashboardStats {
+  completedAttempts?: number;
   totalQuestions: number;
   todayQuestions: number;
   weekQuestions: number;
@@ -157,6 +161,63 @@ export interface ChatHistory {
   updatedAt: string;
 }
 
+export type PracticeAttemptStatus = 'submitted' | 'timed_out' | 'abandoned';
+export type PracticeAttemptMode = 'ordered' | 'random' | 'wrong' | 'exam' | 'review';
+
+export interface PracticeAttemptQuestion {
+  bankId: number;
+  questionId: number;
+  position: number;
+  snapshot: Pick<Question, 'type' | 'content' | 'options' | 'answer' | 'analysis'> & {
+    flagged?: boolean;
+    points?: number;
+    rubric?: string | null;
+    code?: string | null;
+    fillAnswers?: string[][];
+  };
+  answer: string | string[] | null;
+  outcome: 'correct' | 'incorrect' | 'unanswered' | 'review';
+  isCorrect: boolean | null;
+  firstAnswerAt: string | null;
+  lastAnswerAt: string | null;
+}
+
+export interface PracticeAttemptInput {
+  attemptKey: string;
+  mode: PracticeAttemptMode;
+  status: PracticeAttemptStatus;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  questions: PracticeAttemptQuestion[];
+  selfAssessments?: SelfAssessment[];
+}
+
+export interface PracticeAttemptSummary extends Omit<PracticeAttemptInput, 'questions'> {
+  id: number;
+  bankCount: number;
+  total: number;
+  answered: number;
+  graded: number;
+  correct: number;
+}
+
+export type PracticeAttemptReview = Omit<PracticeAttemptInput, 'selfAssessments'>;
+
+export interface PracticeHistory {
+  sessions: PracticeAttemptSummary[];
+  totalSessions: number;
+  completedSessions: number;
+  averageDurationMs: number;
+  byType: {
+    questionType: QuestionType;
+    seen: number;
+    answered: number;
+    graded: number;
+    correct: number;
+  }[];
+}
+
 export interface PracticeRecordInput {
   bankId: number;
   total: number;
@@ -204,4 +265,123 @@ export interface WrongBookItem {
   addedAt: string;
   lastWrongAt: string;
   question: Question;
+}
+
+export interface ExamQuota {
+  kind: QuestionType;
+  count: number;
+  points: number;
+}
+
+export interface ExamTemplate {
+  name: string;
+  bankIds: number[];
+  minutes: number;
+  quotas: ExamQuota[];
+}
+
+export interface SelfAssessment {
+  questionId: number;
+  score: number | null;
+  note: string;
+  checkedPoints?: string[];
+}
+
+export type LearningHistoryScope =
+  | { kind: 'all' }
+  | { kind: 'subject'; name: string }
+  | { kind: 'uncategorized' };
+
+export interface AnalyticsFilter {
+  since?: string;
+  until?: string;
+  subject?: string;
+  chapter?: string;
+  bankId?: number;
+  mode?: PracticeAttemptMode;
+}
+
+export interface AnswerMetrics {
+  seen: number;
+  answered: number;
+  graded: number;
+  correct: number;
+  incorrect: number;
+  unanswered: number;
+  flagged: number;
+  pendingSelf: number;
+  selfGraded: number;
+  partialSelf: number;
+  missingReference: number;
+  earnedPoints: number;
+  gradedPoints: number;
+}
+
+export interface AnalyticsActivity {
+  completed: number;
+  timedOut: number;
+  abandoned: number;
+  durationMs: number;
+  averageMs: number | null;
+  medianMs: number | null;
+  shortestMs: number | null;
+  longestMs: number | null;
+}
+
+export interface AnalyticsBreakdown {
+  key: string;
+  label: string;
+  completed: number;
+  answers: AnswerMetrics;
+}
+
+export interface AnalyticsQuestion {
+  questionId: number;
+  bankId: number;
+  questionType: QuestionType;
+  content: string;
+  available: boolean;
+  answers: AnswerMetrics;
+  lastAt: string;
+  lastResult:
+    | 'correct'
+    | 'incorrect'
+    | 'unanswered'
+    | 'pending_self'
+    | 'missing_reference'
+    | 'self_graded'
+    | 'partial';
+  recovered: number;
+}
+
+export interface TodayReviewItem {
+  questionId: number;
+  subject: string | null;
+  bankName: string;
+  content: string;
+  wrongSinceCorrect: number;
+  unanswered: boolean;
+  flagged: boolean;
+}
+
+export interface PracticeAnalytics {
+  activity: AnalyticsActivity;
+  answers: AnswerMetrics;
+  uniqueQuestions: number;
+  days: Array<{ day: string; activity: AnalyticsActivity; answers: AnswerMetrics }>;
+  byType: AnalyticsBreakdown[];
+  byBank: AnalyticsBreakdown[];
+  byMode: AnalyticsBreakdown[];
+  bySubject: AnalyticsBreakdown[];
+  byChapter: AnalyticsBreakdown[];
+  questions: AnalyticsQuestion[];
+  recent: Array<{
+    sessionId: number;
+    finishedAt: string;
+    mode: PracticeAttemptMode;
+    status: PracticeAttemptStatus;
+    durationMs: number;
+    banks: number[];
+    answers: AnswerMetrics;
+  }>;
 }

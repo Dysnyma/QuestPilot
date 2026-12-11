@@ -1,4 +1,6 @@
 import React from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuestionBanks } from '../contexts/QuestionBankContext';
 import { Upload, FileDown, CheckCircle, AlertCircle, FileText, X, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
@@ -7,11 +9,14 @@ import {
   EmptyState,
   IconButton,
   PageHeader,
+  SelectInput,
   SurfaceCard,
 } from '../components/ui';
 import { useCsvImport } from '../features/csv-import/hooks/useCsvImport';
 
 const CsvImport = () => {
+  const { banks } = useQuestionBanks();
+  const [, setSearchParams] = useSearchParams();
   const {
     bankId,
     bank,
@@ -71,6 +76,23 @@ const CsvImport = () => {
       )}
 
       <SurfaceCard padding="p-6 sm:p-8">
+        <label className="mb-5 block max-w-sm space-y-1 text-sm font-semibold">
+          <span>目标题库</span>
+          <SelectInput
+            value={bankId ?? ''}
+            disabled={uploadStatus === 'importing'}
+            onChange={(event) =>
+              setSearchParams(event.target.value ? { bankId: event.target.value } : {})
+            }
+          >
+            <option value="">请选择题库</option>
+            {banks.map((item) => (
+              <option key={item.id} value={item.id}>
+                {[item.subject, item.chapter, item.name].filter(Boolean).join(' / ')}
+              </option>
+            ))}
+          </SelectInput>
+        </label>
         {!file ? (
           <button
             type="button"

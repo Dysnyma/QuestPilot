@@ -2,7 +2,14 @@ import { z } from 'zod';
 
 // ==================== 基础枚举 ====================
 
-export const QuestionTypeSchema = z.enum(['single', 'multiple', 'boolean', 'fill', 'short']);
+export const QuestionTypeSchema = z.enum([
+  'single',
+  'multiple',
+  'boolean',
+  'fill',
+  'short',
+  'coding',
+]);
 
 export const ThemeTypeSchema = z.enum(['light', 'dark', 'system']);
 
@@ -21,6 +28,10 @@ export const QuestionSchema = z.object({
   options: z.array(QuestionOptionSchema).nullable(),
   answer: z.string(),
   analysis: z.string().nullable(),
+  points: z.number().nullable().optional(),
+  rubric: z.string().nullable().optional(),
+  code: z.string().nullable().optional(),
+  sourceMeta: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -37,6 +48,8 @@ export const CreateQuestionInputSchema = z.object({
 // ==================== 题库 ====================
 
 export const QuestionBankSchema = z.object({
+  subject: z.string().nullable().optional(),
+  chapter: z.string().nullable().optional(),
   id: z.number(),
   name: z.string(),
   description: z.string().nullable(),

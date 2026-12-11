@@ -4,6 +4,7 @@
  */
 
 import { getDesktopRuntime, invokeTauriCommand } from '../lib/desktopRuntime';
+import type { PracticeBackupProgress } from '../features/practice/practiceDraft';
 import { normalizeFileSelectionResult, normalizeSaveDialogResult } from './runtimeAdapters';
 import {
   AiParseResultSchema,
@@ -18,6 +19,10 @@ import type {
   AiParseResult,
   ApiConfig,
   ApiConnectionResult,
+  AnalyticsFilter,
+  LearningHistoryScope,
+  PracticeAnalytics,
+  TodayReviewItem,
   ChatHistory,
   CreateQuestionBankInput,
   CreateQuestionInput,
@@ -31,6 +36,12 @@ import type {
   OperationLog,
   PaginatedResult,
   ParseResult,
+  ExamTemplate,
+  SelfAssessment,
+  PracticeAttemptInput,
+  PracticeAttemptQuestion,
+  PracticeAttemptReview,
+  PracticeHistory,
   PracticeRecord,
   PracticeRecordInput,
   PracticeStats,
@@ -66,6 +77,10 @@ export type {
   PaginatedResult,
   ParseError,
   ParseResult,
+  PracticeAttemptInput,
+  PracticeAttemptQuestion,
+  PracticeAttemptStatus,
+  PracticeHistory,
   PracticeRecord,
   PracticeRecordInput,
   PracticeStats,
@@ -94,6 +109,14 @@ const questionPayload = (data: CreateQuestionInput): QuestionPayload => {
 };
 
 // ==================== 题库 API ====================
+
+export const getQuestionSubjects = () => invokeTauriCommand<string[]>('question_bank_get_subjects');
+
+export const createQuestionSubject = (name: string) =>
+  invokeTauriCommand<void>('question_bank_create_subject', { name });
+
+export const renameQuestionSubject = (currentName: string, name: string) =>
+  invokeTauriCommand<void>('question_bank_rename_subject', { currentName, name });
 
 export const createQuestionBank = async (data: CreateQuestionBankInput): Promise<QuestionBank> => {
   return invokeTauriCommand<QuestionBank>('question_bank_create', { data });
@@ -161,6 +184,9 @@ export const getRandomQuestions = async (
 export const getQuestionById = async (id: number): Promise<Question | null> => {
   return invokeTauriCommand<Question | null>('question_get_by_id', { id });
 };
+
+export const getReviewQuestions = (subject: string, ids: number[]) =>
+  invokeTauriCommand<Question[]>('question_get_review_questions', { subject, ids });
 
 export const updateQuestion = async (
   id: number,
@@ -235,6 +261,87 @@ export const exportQuestionBank = async (bankId: number): Promise<SaveDialogResu
 
 export const getDashboardStats = async (): Promise<DashboardStats> =>
   invokeTauriCommand('stats_get_dashboard');
+
+// ==================== 学习通导入 API ====================
+
+export interface ChaoxingImportStats {
+  bankId: number;
+  parsed: number;
+  answered: number;
+  pendingAnswer: number;
+  warnings: string[];
+}
+
+export const selectChaoxingFile = async (): Promise<FileSelectionResult> => {
+  return normalizeFileSelectionResult(await invokeTauriCommand('chaoshi_select_file'));
+};
+
+export const chaoxingImportHtm = async (
+  bankName: string,
+  workHtml: string,
+  ansHtml?: string,
+  category?: { subject: string; chapter: string },
+): Promise<ChaoxingImportStats> => {
+  return invokeTauriCommand('chaoshi_import_htm', { bankName, workHtml, ansHtml, ...category });
+};
+
+export interface AnswerChange {
+  questionId: number;
+  sourceId: string;
+  number: number | null;
+  current: string;
+  proposed: string;
+  currentSource: string | null;
+  source: 'reference' | 'official';
+  analysis: string | null;
+}
+
+export const supplementChaoxingAnswers = (
+  bankId: number,
+  contents: string,
+  selected?: AnswerChange[],
+) =>
+  invokeTauriCommand<{
+    changes: AnswerChange[];
+    unmatched: string[];
+    missing: string[];
+    unchanged: number;
+    updated: number;
+  }>('chaoshi_supplement_answers', { bankId, contents, selected });
+
+// ==================== AI 批改 API ====================
+
+export interface RunResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  durationMs: number;
+  timedOut: boolean;
+}
+
+export const gradingGradeQuestion = async (
+  questionId: number,
+  studentAnswer: string,
+): Promise<{ questionId: number; questionType: string; grading: Record<string, unknown> }> => {
+  return invokeTauriCommand('grading_grade_question', { questionId, studentAnswer });
+};
+
+export const gradingRunCode = async (code: string, language: string): Promise<RunResult> => {
+  return invokeTauriCommand('grading_run_code', { code, language });
+};
+
+export const gradingGradeCoding = async (
+  questionId: number,
+  studentAnswer: string,
+  runResult: RunResult,
+): Promise<{
+  questionId: number;
+  questionType: string;
+  run: RunResult;
+  grading: Record<string, unknown>;
+}> => {
+  return invokeTauriCommand('grading_grade_coding', { questionId, studentAnswer, runResult });
+};
 
 export const getOperationLogs = async (limit = 10): Promise<OperationLog[]> => {
   return invokeTauriCommand<OperationLog[]>('stats_get_operation_logs', { limit });
@@ -383,6 +490,24 @@ export const getPracticeRecords = async (bankId: number, limit = 20): Promise<Pr
   return invokeTauriCommand('practice_get_records', { bankId, limit });
 };
 
+export const savePracticeAttempt = (attempt: PracticeAttemptInput) =>
+  invokeTauriCommand<void>('practice_save_attempt', { attempt });
+
+export const getPracticeAttemptHistory = (bankId: number, page: number) =>
+  invokeTauriCommand<PracticeHistory>('practice_get_attempt_history', { bankId, page });
+
+export const deletePracticeAttempt = (bankId: number, sessionId: number) =>
+  invokeTauriCommand<void>('practice_delete_attempt', { bankId, sessionId });
+
+export const getPracticeAttemptDetail = (bankId: number, sessionId: number) =>
+  invokeTauriCommand<PracticeAttemptQuestion[]>('practice_get_attempt_detail', {
+    bankId,
+    sessionId,
+  });
+
+export const getPracticeAttemptReview = (sessionId: number) =>
+  invokeTauriCommand<PracticeAttemptReview | null>('practice_get_attempt_review', { sessionId });
+
 export const getAllPracticeStats = async (): Promise<PracticeStats[]> =>
   invokeTauriCommand('practice_get_all_stats');
 
@@ -508,6 +633,9 @@ export default {
   },
   practice: {
     saveRecord: savePracticeRecord,
+    saveAttempt: savePracticeAttempt,
+    getHistory: getPracticeAttemptHistory,
+    getAttemptDetail: getPracticeAttemptDetail,
     getRecords: getPracticeRecords,
     getAllStats: getAllPracticeStats,
   },
@@ -520,3 +648,90 @@ export default {
     clear: clearWrongBook,
   },
 };
+
+export const getExamTemplates = () =>
+  invokeTauriCommand<ExamTemplate[]>('practice_get_exam_templates');
+
+export const saveExamTemplates = (templates: ExamTemplate[]) =>
+  invokeTauriCommand<void>('practice_save_exam_templates', { templates });
+
+export const getSelfAssessments = (attemptKey: string) =>
+  invokeTauriCommand<SelfAssessment[]>('practice_get_self_assessments', { attemptKey });
+
+export const saveSelfAssessment = (attemptKey: string, input: SelfAssessment) =>
+  invokeTauriCommand<void>('practice_save_self_assessment', { attemptKey, input });
+
+export interface LearningBackupSummary {
+  subjects: string[];
+  banks: number;
+  questions: number;
+  attempts: number;
+  answers: number;
+  wrongQuestions: number;
+  selfAssessments: number;
+  examTemplates: number;
+  drafts: {
+    active: boolean;
+    mode: 'exam' | PracticeBackupProgress['parked'][number]['mode'];
+    answered: number;
+    questions: number;
+    resumeQuestion: number;
+    savedPosition: boolean;
+  }[];
+  includesProgress: boolean;
+}
+
+export interface LearningBackupPreview {
+  previewId: number;
+  fileName: string;
+  summary: LearningBackupSummary;
+  blockedReason: string | null;
+}
+
+export const backupLearningData = (progress: PracticeBackupProgress) =>
+  invokeTauriCommand<LearningBackupSummary | null>('backup_learning_data', { progress });
+
+export const previewLearningBackup = () =>
+  invokeTauriCommand<LearningBackupPreview | null>('preview_learning_backup');
+
+export const restoreLearningData = (previewId: number) =>
+  invokeTauriCommand<LearningBackupSummary>('restore_learning_data', { previewId });
+
+export const discardLearningBackupPreview = (previewId: number) =>
+  invokeTauriCommand<void>('discard_learning_backup_preview', { previewId });
+
+export const getPendingPracticeRestore = () =>
+  invokeTauriCommand<{ receipt: string; progress: PracticeBackupProgress } | null>(
+    'get_pending_practice_restore',
+  );
+
+export const acknowledgePracticeRestore = (receipt: string) =>
+  invokeTauriCommand<void>('acknowledge_practice_restore', { receipt });
+
+export const getTodayReview = () => invokeTauriCommand<TodayReviewItem[]>('stats_get_today_review');
+
+export const clearLearningHistory = (scope: LearningHistoryScope) =>
+  invokeTauriCommand<void>('practice_clear_learning_history', { scope });
+
+export const getPracticeAnalytics = (filter: AnalyticsFilter) =>
+  invokeTauriCommand<PracticeAnalytics>('stats_get_practice_analytics', { filter });
+
+export type LearningReportKind = 'full' | 'compact';
+
+interface LearningReportSummary {
+  questions: number;
+  sessions: number;
+  bytes: number;
+}
+
+export const previewLearningReport = (subject: string, kind: LearningReportKind) =>
+  invokeTauriCommand<LearningReportSummary & { previewId: number }>(
+    'stats_preview_learning_report',
+    {
+      subject,
+      kind,
+    },
+  );
+
+export const exportLearningReport = (previewId: number) =>
+  invokeTauriCommand<LearningReportSummary | null>('stats_export_learning_report', { previewId });

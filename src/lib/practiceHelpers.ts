@@ -1,5 +1,5 @@
 import type { Question } from '../api';
-import { countFillBlanks } from './fillBlank';
+import { fillAnswerVariants } from './fillBlank';
 import type { PracticeAnswerValue, PracticeQuestion } from '../types/viewModels';
 
 export const shuffleArray = <T>(array: T[]): T[] => {
@@ -43,7 +43,13 @@ export const normalizeFillAnswer = (
   blankCount: number,
 ): string[] => {
   const n = Math.max(0, Number(blankCount) || 0);
-  const arr = Array.isArray(value) ? value : typeof value === 'string' ? value.split('|') : [];
+  const arr = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? n === 1
+        ? [value]
+        : value.split('|')
+      : [];
 
   const normalized = arr.map((v) => String(v ?? ''));
   while (normalized.length < n) normalized.push('');
@@ -51,16 +57,34 @@ export const normalizeFillAnswer = (
   return normalized;
 };
 
+// Imported method names can contain layout spaces inside their empty parentheses.
+const EMPTY_METHOD_CALL =
+  /^([_\p{ID_Start}][_\p{ID_Continue}]*(?:\.[_\p{ID_Start}][_\p{ID_Continue}]*)*)\(\s*\)$/u;
+
+const fillAnswerForComparison = (value: string) => value.trim().replace(EMPTY_METHOD_CALL, '$1()');
+
 export const isFillAnswerCorrect = (
-  question: Pick<Question, 'content' | 'answer'>,
+  question: Pick<Question, 'content' | 'answer' | 'sourceMeta'>,
   userValue: PracticeAnswerValue | undefined,
 ): boolean => {
-  const blankCount = countFillBlanks(question?.content);
-  const correctArr = normalizeFillAnswer(question?.answer, blankCount).map((a) => a.trim());
-  const userArr = normalizeFillAnswer(userValue, blankCount).map((a) => a.trim());
-  if (blankCount <= 0) return false;
-  for (let i = 0; i < blankCount; i++) {
-    if (correctArr[i] !== userArr[i]) return false;
-  }
-  return true;
+  const variants = fillAnswerVariants(question);
+  const submitted = normalizeFillAnswer(userValue, variants.length).map(fillAnswerForComparison);
+  return (
+    variants.length > 0 &&
+    variants.every(
+      (choices, index) =>
+        !!submitted[index] &&
+        choices.some((choice) => fillAnswerForComparison(choice) === submitted[index]),
+    )
+  );
 };
+
+export const questionPoints = (points: number | null | undefined) =>
+  typeof points === 'number' && Number.isFinite(points) && points > 0 ? points : 1;
+
+export const formatPoints = (points: number) =>
+  new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(points);
+
+export function hasExamAnswer(answer: PracticeAnswerValue | undefined) {
+  return Array.isArray(answer) ? answer.some((value) => value.trim()) : !!answer?.trim();
+}

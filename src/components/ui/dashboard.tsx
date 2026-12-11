@@ -1,54 +1,27 @@
 import React, { type ReactNode } from 'react';
-import { ArrowUpRight, Clock } from 'lucide-react';
-import { getPublicAssetPath } from '../../lib/assets';
+import { Clock } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { SurfaceCard, StatusBadge } from './base';
-
-const DASHBOARD_ICONS = [
-  '/dashboard-icons/iocn-1.webp',
-  '/dashboard-icons/icon-2.webp',
-  '/dashboard-icons/icon-3.webp',
-  '/dashboard-icons/icon-4.webp',
-];
 
 export function StatCard({
   title,
   value,
-  trend,
-  iconIndex = 0,
-  tone: _tone = 'blue',
+  icon: Icon,
 }: {
-  title: ReactNode;
-  value: ReactNode;
-  trend?: { label: ReactNode; value: ReactNode };
-  iconIndex?: number;
-  tone?: string;
+  title: string;
+  value: string;
+  icon: React.ElementType;
 }) {
-  const iconSrc = getPublicAssetPath(DASHBOARD_ICONS[iconIndex % DASHBOARD_ICONS.length]);
-
   return (
-    <SurfaceCard
-      hover
-      className="min-h-[120px] hover:shadow-none [&:hover]:border-transparent"
-      padding="p-0"
-    >
-      <div className="flex h-[120px] items-center justify-between gap-0">
-        <div className="min-w-0 p-5">
-          <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">{title}</p>
-          <p className="mt-2 text-2xl font-extrabold text-gray-900 dark:text-white">{value}</p>
-          {trend && (
-            <p className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-success">
-              <span className="text-gray-400">{trend.label}</span>
-              {trend.value}
-              <ArrowUpRight size={13} />
-            </p>
-          )}
-        </div>
-        <div className="h-[120px] w-[120px] shrink-0 overflow-hidden rounded-r-[20px]">
-          <img src={iconSrc} alt="" className="h-full w-full object-cover" />
-        </div>
-      </div>
-    </SurfaceCard>
+    <div className="dashboard-metric">
+      <dt className="dashboard-metric-label flex min-h-8 items-center justify-between gap-2 text-sm font-semibold">
+        {title}
+        <span className="dashboard-metric-icon grid size-8 shrink-0 place-items-center rounded-lg">
+          <Icon size={16} aria-hidden="true" />
+        </span>
+      </dt>
+      <dd className="dashboard-metric-value tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -67,7 +40,7 @@ export function ChartCard({
 }) {
   return (
     <SurfaceCard className={className} padding="p-5">
-      <div className="mb-4 flex items-center justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2">
           {Icon && <Icon size={18} className="text-primary" />}
           <h2 className="text-sm font-bold text-gray-900 dark:text-white">{title}</h2>
@@ -101,11 +74,11 @@ export function TimelineLog({
     return (
       <div
         className={cn(
-          'flex min-h-[220px] flex-col items-center justify-center text-center text-gray-400',
+          'dashboard-muted flex min-h-24 items-center justify-center gap-2 text-center text-sm',
           className,
         )}
       >
-        <Clock size={34} className="mb-3 opacity-60" />
+        <Clock size={18} aria-hidden="true" />
         <p>{emptyText}</p>
       </div>
     );
@@ -133,11 +106,11 @@ export function TimelineLog({
           <div className="min-w-0 flex-1 pb-4">
             <div className="flex items-start justify-between gap-3">
               <StatusBadge variant={getVariant(log.action)}>{log.action}</StatusBadge>
-              <span className="shrink-0 text-xs text-gray-400">
+              <span className="dashboard-muted shrink-0 text-[0.8125rem] tabular-nums">
                 {formatTime ? formatTime(log.createdAt) : log.createdAt}
               </span>
             </div>
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-gray-600 dark:text-gray-300">
+            <p className="dashboard-muted mt-2 line-clamp-2 text-sm leading-6">
               {log.detail || '无详细信息'}
             </p>
           </div>

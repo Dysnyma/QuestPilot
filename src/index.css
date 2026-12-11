@@ -1,3 +1,19 @@
+@import '@radix-ui/colors/slate.css';
+@import '@radix-ui/colors/blue.css';
+@import '@radix-ui/colors/amber.css';
+@import '@radix-ui/colors/green.css';
+@import '@radix-ui/colors/red.css';
+@import '@radix-ui/colors/slate-dark.css';
+@import '@radix-ui/colors/blue-dark.css';
+@import '@radix-ui/colors/amber-dark.css';
+@import '@radix-ui/colors/green-dark.css';
+@import '@radix-ui/colors/red-dark.css';
+
+@import '@radix-ui/colors/teal.css';
+@import '@radix-ui/colors/violet.css';
+@import '@radix-ui/colors/teal-dark.css';
+@import '@radix-ui/colors/violet-dark.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -44,7 +60,8 @@
   html,
   body,
   #root {
-    @apply h-full bg-transparent;
+    @apply h-full overflow-hidden;
+    background-color: var(--color-canvas);
   }
 
   body {
@@ -120,6 +137,10 @@
       radial-gradient(circle at 8% 0%, rgba(219, 234, 254, 0.72), transparent 28rem),
       linear-gradient(135deg, var(--color-canvas), var(--color-canvas-strong));
     color: var(--color-text-main);
+  }
+
+  .learning-canvas {
+    background-color: var(--slate-2);
   }
 
   .ui-card {

@@ -5,8 +5,7 @@ import api from '../../../api';
 import { useQuestionBanks } from '../../../contexts/QuestionBankContext';
 import { queryKeys } from '../../../api/queryKeys';
 
-export const TYPE_ORDER = ['single', 'multiple', 'boolean', 'fill', 'short'];
-export const TYPE_COLORS = ['#2563EB', '#16A34A', '#F97316', '#8B5CF6', '#38BDF8'];
+export const TYPE_ORDER = ['single', 'multiple', 'boolean', 'fill', 'short', 'coding'];
 
 const normalizeDateString = (value: unknown): string => {
   if (!value) return '';
@@ -143,14 +142,7 @@ export const useDashboard = () => {
     if (!selectedBankId && trendBanks.length > 0) setSelectedBankId(trendBanks[0].id);
   }, [isBankManuallySelected, latestPracticedBankId, selectedBankId, trendBanks]);
 
-  const totalPracticeCount = useMemo(
-    () =>
-      (practiceStats as Array<{ practiceCount?: unknown }>).reduce(
-        (sum, item) => sum + Number(item.practiceCount || 0),
-        0,
-      ),
-    [practiceStats],
-  );
+  const totalPracticeCount = stats.completedAttempts ?? 0;
 
   const practiceChartData = (
     practiceRecords as Array<{

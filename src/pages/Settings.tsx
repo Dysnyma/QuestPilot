@@ -1,5 +1,6 @@
 import { PageHeader } from '../components/ui';
 import ApiConfigSection from '../features/settings/components/ApiConfigSection';
+import LearningBackupSection from '../features/settings/components/LearningBackupSection';
 import MigrationSection from '../features/settings/components/MigrationSection';
 import PromptsSection from '../features/settings/components/PromptsSection';
 import ThresholdSection from '../features/settings/components/ThresholdSection';
@@ -8,6 +9,7 @@ const Settings = () => (
   <div className="space-y-6">
     <PageHeader title="系统设置" subtitle="配置 AI 功能与练习偏好" />
     <ThresholdSection />
+    <LearningBackupSection />
     <MigrationSection />
     <ApiConfigSection />
     <PromptsSection />

@@ -1,4 +1,16 @@
+#[path = "practice_history.rs"]
+mod history;
+
 use rusqlite::params;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum LearningHistoryScope {
+    All,
+    Subject { name: String },
+    Uncategorized,
+}
 
 use crate::database::{DatabaseStore, PracticeRecord, PracticeRecordInput, PracticeStats};
 
@@ -48,6 +60,38 @@ impl PracticeRepository {
             .map_err(|e| format!("保存练习记录失败: {e}"))?;
 
             add_operation_log_sql(conn, "完成练习", format!("正确率: {}%", record.accuracy))
+        })
+    }
+
+    /// Clear saved learning history while retaining the question banks and unfinished drafts.
+    pub fn clear_learning_history(&self, scope: LearningHistoryScope) -> Result<(), String> {
+        let subject = match &scope {
+            LearningHistoryScope::All => None,
+            LearningHistoryScope::Subject { name } if !name.trim().is_empty() => Some(name.as_str()),
+            LearningHistoryScope::Uncategorized => Some(""),
+            _ => return Err("请选择有效的科目".into()),
+        };
+        self.store.with_transaction(|tx| {
+            // Deleting a bank's session also discards its answer rows and their assessments.
+            // A mixed exam retains its sessions for banks outside the selected subject.
+            for table in ["practice_sessions", "practice_records", "wrong_book", "fsrs_state"] {
+                tx.execute(
+                    &format!(
+                        "DELETE FROM {table} WHERE ?1 IS NULL OR bank_id IN
+                         (SELECT id FROM question_banks WHERE COALESCE(subject, '') = ?1)"
+                    ),
+                    [subject],
+                )
+                .map_err(|error| format!("清除答题数据失败: {error}"))?;
+            }
+            if subject.is_none() {
+                tx.execute("DELETE FROM answer_attempts", []).map_err(|error| error.to_string())?;
+                tx.execute(
+                    "DELETE FROM operation_logs WHERE action IN ('答题日志', '完成练习')",
+                    [],
+                ).map_err(|error| error.to_string())?;
+            }
+            Ok(())
         })
     }
 

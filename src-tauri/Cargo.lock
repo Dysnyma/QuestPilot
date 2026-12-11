@@ -2597,8 +2597,10 @@ version = "1.9.0"
 dependencies = [
  "base64 0.22.1",
  "csv",
+ "dom_query",
  "keyring",
  "png 0.17.16",
+ "regex",
  "reqwest",
  "rusqlite",
  "serde",

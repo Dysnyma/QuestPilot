@@ -1,6 +1,8 @@
 pub mod chat_history_service;
+pub mod chaoshi_import;
 pub mod draft_service;
 pub mod export_service;
+pub mod grading_service;
 pub mod import_service;
 pub mod practice_service;
 pub mod prompt_service;

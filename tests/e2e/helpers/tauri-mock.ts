@@ -11,6 +11,7 @@ export interface TauriInvocation {
  */
 const DEFAULT_HANDLERS: Record<string, unknown> = {
   question_bank_get_all: [],
+  question_bank_get_subjects: [],
   question_get_by_bank_id: { data: [], total: 0, page: 1, pageSize: 20, totalPages: 0 },
   stats_get_dashboard: {
     totalQuestions: 0,
@@ -19,8 +20,11 @@ const DEFAULT_HANDLERS: Record<string, unknown> = {
     typeDistribution: [],
   },
   stats_get_operation_logs: [],
+  stats_get_today_review: [],
   stats_get_type_distribution: [],
   practice_get_all_stats: [],
+  practice_get_exam_templates: [],
+  practice_get_self_assessments: [],
   settings_get_api_config: {
     apiKey: '',
     apiKeyPreview: '',

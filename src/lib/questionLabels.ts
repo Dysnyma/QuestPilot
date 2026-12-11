@@ -6,4 +6,5 @@ export const TYPE_LABELS: TypeLabelMap = {
   boolean: '判断题',
   fill: '填空题',
   short: '简答题',
+  coding: '编程题',
 };

@@ -3,7 +3,10 @@ use rusqlite::{params, OptionalExtension};
 use super::super::validation::default_if_blank;
 use crate::database::{ApiConfig, DatabaseStore};
 
+#[cfg(not(feature = "portable"))]
 const KEYCHAIN_SERVICE: &str = "questpilot";
+#[cfg(feature = "portable")]
+const KEYCHAIN_SERVICE: &str = "questpilot-portable";
 const KEYCHAIN_ACCOUNT: &str = "ai_api_key";
 
 /// 设置数据访问对象（Phase 2：通过 `DatabaseStore::with_connection` 直接执行 SQL）。

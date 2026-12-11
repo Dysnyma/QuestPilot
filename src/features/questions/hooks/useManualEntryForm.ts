@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { saveDraft, loadDraft, clearDraft } from '../../../api';
 import type { CreateQuestionInput, DraftData, QuestionOption, QuestionType } from '../../../api';
-import { countFillBlanks } from '../../../lib/fillBlank';
+import { countFillBlanks, parseFillVariants } from '../../../lib/fillBlank';
 import { useQuestionBanks } from '../../../contexts/QuestionBankContext';
 import { useQuestions } from '../../../contexts/QuestionContext';
 
@@ -96,6 +96,9 @@ export const useManualEntryForm = () => {
   }, []);
 
   const blankCount = useMemo(() => countFillBlanks(formData.content), [formData.content]);
+  const accepted = Array.from({ length: blankCount }, (_, index) =>
+    parseFillVariants(formData.fillAnswers[index] ?? ''),
+  );
 
   useEffect(() => {
     if (activeTab === 'fill') {
@@ -190,10 +193,7 @@ export const useManualEntryForm = () => {
       case 'fill': {
         if (blankCount === 0)
           newErrors.push('填空题题干中必须包含至少一个空栏标记（_、___、＿＿、（ ）或( )）');
-        const emptyFill = formData.fillAnswers.filter(
-          (a, i) => i < blankCount && (!a || a.trim() === ''),
-        );
-        if (emptyFill.length > 0) newErrors.push('请填写所有空栏的答案');
+        if (accepted.some((variants) => !variants.length)) newErrors.push('请填写所有空栏的答案');
         break;
       }
     }
@@ -224,7 +224,8 @@ export const useManualEntryForm = () => {
         data.answer = formData.answer;
         break;
       case 'fill':
-        data.answer = formData.fillAnswers.slice(0, blankCount).join('|');
+        data.answer = accepted.map((variants) => variants[0]).join('|');
+        data.sourceMeta = { blank_count: blankCount, fill_answers: accepted };
         break;
       case 'short':
         data.answer = formData.answer || '';

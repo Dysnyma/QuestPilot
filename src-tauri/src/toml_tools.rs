@@ -110,9 +110,17 @@ fn parse_question(
     let mut question = CreateQuestionInput {
         r#type: question_type.to_string(),
         content,
+        code: None,
         options: None,
         answer,
         analysis,
+        sub_questions: None,
+        points: None,
+        source_qid: None,
+        source_meta: None,
+        tags: None,
+        grading_mode: None,
+        rubric: None,
     };
 
     match question_type {

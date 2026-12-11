@@ -3,6 +3,7 @@ import type { QuestionType } from './types';
 export const queryKeys = {
   questionBanks: {
     all: () => ['questionBanks'] as const,
+    subjects: () => ['questionBanks', 'subjects'] as const,
     byId: (id: number) => ['questionBanks', id] as const,
   },
   questions: {
@@ -18,6 +19,7 @@ export const queryKeys = {
   },
   dashboard: {
     stats: () => ['dashboard', 'stats'] as const,
+    todayReview: () => ['dashboard', 'todayReview'] as const,
     operationLogs: (limit: number) => ['dashboard', 'operationLogs', limit] as const,
     typeDistribution: (bankId: number | null) => ['dashboard', 'typeDistribution', bankId] as const,
     practiceStats: () => ['dashboard', 'practiceStats'] as const,

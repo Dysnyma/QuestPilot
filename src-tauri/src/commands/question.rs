@@ -99,6 +99,17 @@ pub fn question_get_by_id(app: AppHandle, id: i64) -> Result<Option<database::Qu
     QuestionService::new(open_store(&app)?).get_by_id(id)
 }
 
+#[tauri::command]
+pub async fn question_get_review_questions(
+    app: AppHandle,
+    subject: String,
+    ids: Vec<i64>,
+) -> Result<Vec<database::Question>, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        QuestionService::new(open_store(&app)?).get_review_questions(&subject, &ids)
+    }).await.map_err(|error| AppError::Database(error.to_string()))?
+}
+
 #[tauri::command(rename_all = "camelCase")]
 #[tracing::instrument(skip(app), err)]
 pub fn question_update(

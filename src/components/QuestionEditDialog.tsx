@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import Dialog from './Dialog';
-import { countFillBlanks } from '../lib/fillBlank';
+import FillBlankAnswers from '../features/questions/components/FillBlankAnswers';
+import { countFillBlanks, fillAnswerVariants, parseFillVariants } from '../lib/fillBlank';
 import type { CreateQuestionInput, Question, QuestionOption, QuestionType } from '../api';
 
 const typeOptions = [
@@ -11,6 +12,7 @@ const typeOptions = [
   { value: 'boolean', label: '判断题' },
   { value: 'fill', label: '填空题' },
   { value: 'short', label: '简答题' },
+  { value: 'coding', label: '编程题' },
 ];
 
 type QuestionEditDialogErrors = {
@@ -45,8 +47,11 @@ const QuestionEditDialog = ({
 
   const blankCount = useMemo(() => {
     if (type !== 'fill') return 0;
-    return countFillBlanks(content);
-  }, [type, content]);
+    return countFillBlanks(
+      content,
+      content === question?.content && question.type === 'fill' ? question.sourceMeta : undefined,
+    );
+  }, [type, content, question]);
 
   // 当 question 变化时重置表单
   useEffect(() => {
@@ -56,12 +61,7 @@ const QuestionEditDialog = ({
       setOptions(question.options || []);
       setAnswer(question.answer || '');
       if (question.type === 'fill') {
-        const bc = countFillBlanks(question.content);
-        const parsed = String(question.answer || '').split('|');
-        const next = parsed.map((v) => String(v ?? ''));
-        while (next.length < bc) next.push('');
-        if (next.length > bc) next.length = bc;
-        setFillAnswers(next);
+        setFillAnswers(fillAnswerVariants(question).map((variants) => variants.join('\n')));
       } else {
         setFillAnswers([]);
       }
@@ -80,10 +80,9 @@ const QuestionEditDialog = ({
     });
   }, [type, blankCount]);
 
-  useEffect(() => {
-    if (type !== 'fill') return;
-    setAnswer((fillAnswers || []).join('|'));
-  }, [type, fillAnswers]);
+  const accepted = Array.from({ length: blankCount }, (_, index) =>
+    parseFillVariants(fillAnswers[index] ?? ''),
+  );
 
   // 验证表单
   const validate = () => {
@@ -107,8 +106,7 @@ const QuestionEditDialog = ({
     }
 
     if (type === 'fill') {
-      const blankCount = countFillBlanks(content);
-      const answerCount = answer.split('|').filter((a) => a.trim()).length;
+      const answerCount = accepted.filter((variants) => variants.length > 0).length;
       if (blankCount === 0) {
         newErrors.content = '填空题题干中需要包含空栏标记（_、___、＿＿、（ ）或( )）';
       } else if (blankCount !== answerCount) {
@@ -136,7 +134,16 @@ const QuestionEditDialog = ({
         type,
         content: content.trim(),
         options: type === 'single' || type === 'multiple' ? options : null,
-        answer: answer.trim(),
+        answer: type === 'fill' ? accepted.map((variants) => variants[0]).join('|') : answer.trim(),
+        ...(type === 'fill'
+          ? {
+              sourceMeta: {
+                ...question?.sourceMeta,
+                blank_count: blankCount,
+                fill_answers: accepted,
+              },
+            }
+          : {}),
         analysis: analysis.trim() || null,
       });
     } finally {
@@ -380,45 +387,19 @@ const QuestionEditDialog = ({
           </div>
         )}
 
-        {/* 填空题答案（支持多个空） */}
         {type === 'fill' && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              答案 <span className="text-danger">*</span>
-            </label>
-
-            {blankCount === 0 ? (
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                请先在题干中插入空栏标记（_、___、＿＿、（ ）或( )）
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {Array.from({ length: blankCount }).map((_, index) => (
-                  <div key={index} className="flex items-center gap-3">
-                    <span className="text-sm text-gray-500 dark:text-gray-400 w-16">
-                      第 {index + 1} 空
-                    </span>
-                    <input
-                      type="text"
-                      value={fillAnswers[index] || ''}
-                      onChange={(e) => updateFillAnswer(index, e.target.value)}
-                      placeholder={`请输入第 ${index + 1} 空的答案`}
-                      className={cn(
-                        'flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-700 border rounded-lg text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none',
-                        errors.answer ? 'border-danger' : 'border-gray-200 dark:border-gray-600',
-                      )}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-
+            <FillBlankAnswers
+              blankCount={blankCount}
+              fillAnswers={fillAnswers}
+              onUpdateFillAnswer={updateFillAnswer}
+            />
             {errors.answer && <p className="mt-1 text-sm text-danger">{errors.answer}</p>}
           </div>
         )}
 
         {/* 简答题答案 */}
-        {type === 'short' && (
+        {(type === 'short' || type === 'coding') && (
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               参考答案 <span className="text-danger">*</span>

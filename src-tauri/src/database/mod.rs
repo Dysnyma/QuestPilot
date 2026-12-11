@@ -4,6 +4,11 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection};
 
+pub mod analytics;
+pub mod backup;
+pub mod backup_progress;
+pub mod learning_report;
+pub mod today_review;
 mod legacy;
 mod migrations;
 mod schema;
@@ -11,6 +16,7 @@ mod types;
 mod validation;
 
 pub mod repositories;
+pub(crate) use validation::normalize_bank_category;
 
 pub use legacy::{
     legacy_database_candidates, legacy_database_status, replace_target_with_legacy_candidate,
@@ -24,7 +30,9 @@ pub use repositories::{
 pub use types::{
     ApiConfig, ChatHistory, ChatHistoryInput, CreatePromptInput, CreateQuestionBankInput,
     CreateQuestionInput, DashboardStats, DedupResult, DuplicateGroup, ImportError, ImportResult,
-    OperationLog, PracticeRecord, PracticeRecordInput, PracticeStats, Prompt, Question,
+    ExamQuota, ExamTemplate, SelfAssessment,
+    OperationLog, PracticeAttemptInput, PracticeAttemptQuestion, PracticeAttemptReview, PracticeAttemptSummary,
+    PracticeHistory, PracticeRecord, PracticeRecordInput, PracticeStats, PracticeTypeStat, Prompt, Question,
     QuestionBank, TypeDistribution, WrongBookCount, WrongBookItem, WrongBookPracticeResult,
 };
 

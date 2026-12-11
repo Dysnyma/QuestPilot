@@ -1,4 +1,12 @@
 import type { ReactNode } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import rehypeHighlight from 'rehype-highlight';
+import 'katex/dist/katex.min.css';
+import 'highlight.js/styles/github.css';
+import { preprocessLatex } from '../features/ai-chat/utils/latex';
 import { cn } from '../lib/utils';
 
 type CodeAwareTextProps = {
@@ -6,65 +14,84 @@ type CodeAwareTextProps = {
   className?: string;
 };
 
-const isProbablyCode = (text: unknown): boolean => {
-  if (!text) return false;
+type MarkdownComponentProps = {
+  children?: ReactNode;
+  className?: string;
+  href?: string;
+};
 
-  const t = String(text);
-  if (t.includes('```')) return true;
-  if (t.includes('\n')) {
-    if (/\n\s{2,}\S/.test(t)) return true;
-    if (/[{}();<>]/.test(t) && /\n/.test(t)) return true;
-  }
-
-  if (
-    /\b(class|def|import|from|function|const|let|var|public|private|protected|return|async|await)\b/.test(
-      t,
-    )
-  ) {
-    return true;
-  }
-
-  if (/\b(console\.log|System\.out\.println|printf)\b/i.test(t)) {
-    return true;
-  }
-
-  if (/^\s*(SELECT|INSERT|UPDATE|DELETE)\b(?!\s*\()/i.test(t)) {
-    return true;
-  }
-
-  if (/\b(INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|SELECT\s+.+\s+FROM)\b/i.test(t)) {
-    return true;
-  }
-
-  return false;
+/**
+ * 题目内容统一渲染组件。
+ *
+ * 支持完整 Markdown（GFM）、LaTeX 数学公式（$...$ / $$...$$ / \(...\) / \[...\]，
+ * 由 KaTeX 渲染）以及带语法高亮的代码块（highlight.js）。
+ *
+ * 题库数据约定：题干写入 `questions.content`（Markdown），主代码块写入
+ * `questions.code`（独立高亮渲染）；题干中的行内代码直接用反引号。
+ */
+const markdownComponents = {
+  p: ({ children, className }: MarkdownComponentProps) => (
+    <p className={cn('mb-1.5 last:mb-0', className)}>{children}</p>
+  ),
+  ul: ({ children }: MarkdownComponentProps) => (
+    <ul className="mb-1.5 list-disc pl-4">{children}</ul>
+  ),
+  ol: ({ children }: MarkdownComponentProps) => (
+    <ol className="mb-1.5 list-decimal pl-4">{children}</ol>
+  ),
+  li: ({ children }: MarkdownComponentProps) => <li className="mb-0.5">{children}</li>,
+  code: ({ className, children }: MarkdownComponentProps) => (
+    <code className={cn('font-mono text-[0.92em]', className)}>{children}</code>
+  ),
+  pre: ({ children }: MarkdownComponentProps) => (
+    <pre className="my-1.5 overflow-x-auto rounded-lg bg-gray-100/70 p-2.5 text-sm leading-relaxed dark:bg-gray-700/60">
+      {children}
+    </pre>
+  ),
+  table: ({ children }: MarkdownComponentProps) => (
+    <table className="my-1.5 w-full border-collapse border border-gray-200 text-sm dark:border-gray-500">
+      {children}
+    </table>
+  ),
+  th: ({ children }: MarkdownComponentProps) => (
+    <th className="border border-gray-200 bg-gray-100 px-2 py-1 dark:border-gray-500 dark:bg-gray-600">
+      {children}
+    </th>
+  ),
+  td: ({ children }: MarkdownComponentProps) => (
+    <td className="border border-gray-200 px-2 py-1 dark:border-gray-500">{children}</td>
+  ),
+  blockquote: ({ children }: MarkdownComponentProps) => (
+    <blockquote className="my-1.5 border-l-4 border-blue-200 pl-3 text-gray-600 italic dark:text-gray-300">
+      {children}
+    </blockquote>
+  ),
+  a: ({ href, children }: MarkdownComponentProps) => (
+    <a
+      href={href}
+      className="text-primary hover:underline"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {children}
+    </a>
+  ),
 };
 
 const CodeAwareText = ({ text, className }: CodeAwareTextProps) => {
   if (text == null || text === '') return null;
 
   const value = String(text);
-  const isCode = isProbablyCode(value);
-
-  if (isCode) {
-    const content = value.includes('```')
-      ? value.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/\n?```\s*$/, '')
-      : value;
-
-    return (
-      <pre
-        className={cn(
-          'm-0 w-full min-w-0 overflow-x-auto whitespace-pre font-mono text-sm leading-relaxed rounded-lg bg-gray-100/60 dark:bg-gray-700/60 p-3',
-          className,
-        )}
-      >
-        <code>{content}</code>
-      </pre>
-    );
-  }
 
   return (
-    <span className={cn('whitespace-pre-wrap break-words leading-relaxed', className)}>
-      {value}
+    <span className={cn('break-words leading-relaxed', className)}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex, rehypeHighlight]}
+        components={markdownComponents}
+      >
+        {preprocessLatex(value)}
+      </ReactMarkdown>
     </span>
   );
 };

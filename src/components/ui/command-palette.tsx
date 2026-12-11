@@ -21,11 +21,11 @@ type CommandPaletteProps = {
 
 const NAV_ITEMS = [
   { path: '/dashboard', label: '首页', description: '查看统计数据与操作日志', icon: BarChart2 },
-  { path: '/question-preview', label: '题库预览', description: '浏览和管理题目', icon: BookOpen },
-  { path: '/practice', label: '随机练题', description: '开始随机刷题练习', icon: Brain },
+  { path: '/question-preview', label: '题库管理', description: '浏览和管理题目', icon: BookOpen },
+  { path: '/practice', label: '练习与机考', description: '开始随机刷题练习', icon: Brain },
   { path: '/wrong-book', label: '错题本', description: '复习做错的题目', icon: FileText },
-  { path: '/ai-import', label: 'AI 智能录入', description: 'AI 解析题目并批量导入', icon: Wand2 },
-  { path: '/manual-entry', label: '手动录入', description: '手动添加单道题目', icon: Upload },
+  { path: '/import', label: '题目导入', description: '学习通、CSV、AI、JSON 和 TOML', icon: Wand2 },
+  { path: '/import/manual', label: '手动录入', description: '手动添加单道题目', icon: Upload },
   { path: '/ai-chat', label: 'AI 问答', description: '与 AI 进行题目问答', icon: MessageSquare },
   { path: '/settings', label: '系统设置', description: '配置 AI 与应用偏好', icon: Settings },
 ];

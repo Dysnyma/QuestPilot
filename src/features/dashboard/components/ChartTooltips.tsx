@@ -19,17 +19,17 @@ export function AccuracyTooltip({ active, payload }: TooltipProps) {
   const data = payload[0].payload;
 
   return (
-    <div className="min-w-[168px] rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-popover dark:border-gray-700 dark:bg-gray-800">
-      <p className="text-xs text-gray-400">
+    <div className="dashboard-tooltip min-w-40 rounded-lg px-3.5 py-3">
+      <p className="dashboard-muted text-[0.8125rem]">
         {data.fullDate} {data.time}
       </p>
       <div className="mt-2 flex items-end gap-2">
-        <span className="text-2xl font-extrabold text-primary">{data.accuracy}%</span>
-        <span className="pb-1 text-xs font-semibold text-gray-500">第 {data.index} 次练习</span>
+        <span className="dashboard-accent text-xl font-bold tabular-nums">{data.accuracy}%</span>
+        <span className="dashboard-muted pb-0.5 text-[0.8125rem]">第 {data.index} 次练习</span>
       </div>
       {data.totalQuestions > 0 && (
-        <p className="mt-2 text-xs text-gray-500">
-          答对 <span className="font-semibold text-success">{data.correctCount}</span> /{' '}
+        <p className="dashboard-muted mt-2 text-[0.8125rem]">
+          答对 <span className="dashboard-accent font-semibold">{data.correctCount}</span> /{' '}
           {data.totalQuestions} 题
         </p>
       )}
@@ -45,9 +45,9 @@ export function PieTooltip({ active, payload }: PieTooltipProps) {
   const data = payload[0];
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm shadow-popover dark:border-gray-700 dark:bg-gray-800">
-      <p className="font-semibold text-gray-900 dark:text-white">{data.name}</p>
-      <p className="mt-1 text-gray-500">数量：{data.value}</p>
+    <div className="dashboard-tooltip rounded-lg px-3.5 py-2.5 text-sm">
+      <p className="font-semibold">{data.name}</p>
+      <p className="dashboard-muted mt-1">数量：{data.value}</p>
     </div>
   );
 }

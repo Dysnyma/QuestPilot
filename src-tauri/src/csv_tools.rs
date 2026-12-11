@@ -173,9 +173,17 @@ fn parse_row(row: &[String], row_number: usize) -> Result<CreateQuestionInput, V
     let mut question = CreateQuestionInput {
         r#type: question_type.to_string(),
         content: content.to_string(),
+        code: None,
         options: None,
         answer: answer.to_string(),
         analysis: (!analysis.is_empty()).then(|| analysis.to_string()),
+        sub_questions: None,
+        points: None,
+        source_qid: None,
+        source_meta: None,
+        tags: None,
+        grading_mode: None,
+        rubric: None,
     };
 
     match question_type {

@@ -1,5 +1,5 @@
 import React, { type ButtonHTMLAttributes, type ElementType, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Edit3, Trash2 } from 'lucide-react';
+import { ArrowRight, Edit3, Trash2 } from 'lucide-react';
 import { getPublicAssetPath } from '../../lib/assets';
 import { cn } from '../../lib/utils';
 import { ActionButton, IconButton, SurfaceCard, StatusBadge } from './base';
@@ -13,6 +13,7 @@ const typeVariants: Record<
   boolean: 'orange',
   fill: 'purple',
   short: 'muted',
+  coding: 'muted',
 };
 
 const QB_ICONS = [
@@ -33,12 +34,10 @@ const getRandomIcon = (bankId: number | undefined) => {
 
 export function QuestionBankCard({
   bank,
-  icon: _Icon,
   onClick,
   onEdit,
   onDelete,
   formatDate,
-  toneClass: _toneClass = 'bg-blue-50 text-primary',
 }: {
   bank: {
     id: number;
@@ -48,53 +47,52 @@ export function QuestionBankCard({
     questionCount?: number;
     question_count?: number;
   };
-  icon?: ElementType;
-  onClick?: () => void;
+  onClick: () => void;
   onEdit?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
   onDelete?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
   formatDate?: (v: string) => string;
-  toneClass?: string;
 }) {
   const iconSrc = getRandomIcon(bank.id);
 
   return (
     <SurfaceCard
-      hover
       as="article"
-      className="group cursor-pointer overflow-hidden hover:shadow-none [&:hover]:border-transparent"
-      padding="p-0"
-      onClick={onClick}
+      padding="px-3 py-2.5 sm:px-4"
+      className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl shadow-none transition-colors hover:border-blue-300 dark:hover:border-blue-500/60"
     >
-      <div className="flex items-start gap-4">
-        <div className="size-[72px] shrink-0">
-          <img src={iconSrc} alt="" className="h-full w-full object-cover" />
+      <img src={iconSrc} alt="" className="size-10 rounded-md object-contain" />
+      <div className="min-w-0">
+        <div className="text-sm font-semibold leading-5 text-slate-900 dark:text-white">
+          <button
+            type="button"
+            className="block text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
+            onClick={onClick}
+          >
+            <span className="line-clamp-2 [overflow-wrap:anywhere]">{bank.name}</span>
+          </button>
         </div>
-        <div className="min-w-0 flex-1 py-4 pr-4">
-          <h3 className="line-clamp-2 text-sm font-extrabold leading-5 text-gray-900 dark:text-white">
-            {bank.name}
-          </h3>
-          <p className="mt-1 text-xs font-semibold text-primary">
-            {bank.questionCount || 0} 道题目
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+          <span className="font-medium tabular-nums text-primary">
+            {bank.questionCount ?? bank.question_count ?? 0} 道题目
+          </span>
+          <span className="text-slate-500 dark:text-slate-300">
+            {formatDate ? formatDate(bank.createdAt) : bank.createdAt}
+          </span>
+        </div>
+        {bank.description && (
+          <p className="mt-0.5 line-clamp-1 text-xs text-slate-600 dark:text-slate-300">
+            {bank.description}
           </p>
-        </div>
+        )}
       </div>
-      <p className="mt-3 line-clamp-2 min-h-[36px] px-5 text-xs leading-5 text-gray-500 dark:text-gray-400">
-        {bank.description || '暂无描述'}
-      </p>
-      <div className="mt-4 flex items-center justify-between border-t border-gray-100 px-5 pt-3 dark:border-gray-700">
-        <span className="inline-flex items-center gap-2 text-xs text-gray-400">
-          <CalendarDays size={13} />
-          创建于 {formatDate ? formatDate(bank.createdAt) : bank.createdAt}
-        </span>
-        <div className="flex items-center gap-2">
-          <IconButton label="编辑题库" icon={Edit3} onClick={onEdit} />
-          <IconButton
-            label="删除题库"
-            icon={Trash2}
-            onClick={onDelete}
-            className="hover:bg-red-50 hover:text-danger dark:hover:bg-red-900/20"
-          />
-        </div>
+      <div className="relative z-10 flex shrink-0 items-center">
+        <IconButton label="编辑题库" icon={Edit3} onClick={onEdit} />
+        <IconButton
+          label="删除题库"
+          icon={Trash2}
+          onClick={onDelete}
+          className="hover:bg-red-50 hover:text-danger dark:hover:bg-red-900/20"
+        />
       </div>
     </SurfaceCard>
   );
@@ -107,13 +105,29 @@ export function PracticeCard({
   selected = false,
   onSelect,
   onStart,
+  actionLabel = '开始练习',
+  progress,
+  draftDetails,
+  onDiscard,
+  disabled,
 }: {
-  bank: { id: number; name: string; questionCount?: number; question_count?: number };
+  bank: {
+    id: number;
+    name: string;
+    chapter?: string | null;
+    questionCount?: number;
+    question_count?: number;
+  };
   icon?: ElementType;
   index?: number;
   selected?: boolean;
   onSelect?: () => void;
   onStart?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
+  actionLabel?: string;
+  progress?: string;
+  draftDetails?: ReactNode;
+  onDiscard?: ButtonHTMLAttributes<HTMLButtonElement>['onClick'];
+  disabled?: boolean;
 }) {
   const iconSrc = getRandomIcon(bank.id);
 
@@ -122,13 +136,13 @@ export function PracticeCard({
       hover
       as="article"
       className={cn(
-        'group cursor-pointer overflow-hidden hover:shadow-none [&:hover]:border-transparent',
+        'group flex h-full cursor-pointer flex-col overflow-hidden hover:shadow-none [&:hover]:border-transparent',
         selected && 'ring-2 ring-primary/30',
       )}
       padding="p-0"
       onClick={onSelect}
     >
-      <div className="flex items-center gap-4">
+      <div className="flex grow items-center gap-4">
         <div className="size-[72px] shrink-0">
           <img src={iconSrc} alt="" className="h-full w-full object-cover" />
         </div>
@@ -137,17 +151,40 @@ export function PracticeCard({
             {bank.name}
           </h3>
           <p className="mt-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            {bank.questionCount || 0} 道题目
+            {progress ?? (bank.questionCount || 0) + ' 道题目'}
           </p>
+          {draftDetails && <div className="mt-1">{draftDetails}</div>}
+          {bank.chapter && bank.chapter !== bank.name && (
+            <p
+              className="mt-1 truncate text-xs text-slate-600 dark:text-slate-300"
+              title={bank.chapter}
+            >
+              {bank.chapter}
+            </p>
+          )}
         </div>
+        {onDiscard && (
+          <div className="mr-2 self-start pt-2">
+            <IconButton
+              label="删除暂存"
+              title="删除暂存"
+              icon={Trash2}
+              tooltip={false}
+              disabled={disabled}
+              onClick={onDiscard}
+              className="size-8 text-slate-600 hover:text-red-700 dark:text-slate-300 dark:hover:text-red-300"
+            />
+          </div>
+        )}
       </div>
       <div className="mx-5 mb-5 mt-3 flex items-center gap-3 rounded-2xl bg-blue-50 p-2 dark:bg-gray-700">
         <button
           type="button"
           onClick={onStart}
+          disabled={disabled}
           className="flex-1 rounded-xl px-4 py-2.5 text-left text-sm font-bold text-primary transition-colors hover:bg-white dark:hover:bg-gray-800"
         >
-          开始练习
+          {actionLabel}
         </button>
         <span className="inline-flex size-10 items-center justify-center rounded-full bg-white text-primary shadow-sm dark:bg-gray-800">
           <ArrowRight size={18} />

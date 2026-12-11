@@ -289,7 +289,7 @@ pub fn split_markdown_into_chunks(content: &str, max_chars_per_chunk: usize) -> 
     chunks
 }
 
-fn build_provider_request(
+pub(crate) fn build_provider_request(
     config: &AiConfig,
     body: Value,
     expect_json: bool,
@@ -343,7 +343,7 @@ fn build_provider_request(
     })
 }
 
-async fn send_request(request: &AiRequest) -> Result<Value, String> {
+pub(crate) async fn send_request(request: &AiRequest) -> Result<Value, String> {
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
@@ -940,7 +940,7 @@ fn is_question_line(line: &str) -> bool {
             .unwrap_or(false)
 }
 
-fn default_model(value: &str) -> String {
+pub(crate) fn default_model(value: &str) -> String {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         "minimax-m2".to_string()

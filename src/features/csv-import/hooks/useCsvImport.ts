@@ -27,9 +27,18 @@ export const useCsvImport = () => {
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    setBank(null);
     if (bankId) {
-      getQuestionBankById(parseInt(bankId, 10)).then(setBank).catch(console.error);
+      void getQuestionBankById(Number(bankId))
+        .then((found) => {
+          if (active) setBank(found);
+        })
+        .catch(console.error);
     }
+    return () => {
+      active = false;
+    };
   }, [bankId]);
 
   const handleDownloadTemplate = async () => {

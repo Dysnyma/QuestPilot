@@ -1,5 +1,6 @@
+import { BarChart3 } from 'lucide-react';
 import React, { useState, useEffect, useCallback, type FC } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { getTheme, setTheme as setThemeApi } from '../api';
@@ -27,6 +28,9 @@ export const ThemeContext = React.createContext<ThemeContextValue>({
 });
 
 const Layout: FC = () => {
+  const { pathname } = useLocation();
+  const route = pathname.replace(/\/$/, '');
+  const practiceOwnsScroll = route === '/practice';
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [theme, setThemeState] = useState<Theme>('system');
   const [commandOpen, setCommandOpen] = useState(false);
@@ -115,10 +119,11 @@ const Layout: FC = () => {
 
   const navItems = [
     { path: '/dashboard', label: '首页', icon: SidebarDashboardIcon },
-    { path: '/question-preview', label: '题库预览', icon: SidebarQuestionBankIcon },
-    { path: '/practice', label: '随机练题', icon: SidebarPracticeIcon },
+    { path: '/question-preview', label: '题库管理', icon: SidebarQuestionBankIcon },
+    { path: '/practice', label: '练习与机考', icon: SidebarPracticeIcon },
+    { path: '/practice-stats', label: '学习统计', icon: BarChart3 },
     { path: '/wrong-book', label: '错题本', icon: SidebarWrongBookIcon },
-    { path: '/ai-import', label: 'AI智能录入', icon: SidebarAiImportIcon },
+    { path: '/import', label: '题目导入', icon: SidebarAiImportIcon },
     { path: '/ai-chat', label: 'AI问答', icon: SidebarAiChatIcon },
     { path: '/settings', label: '系统设置', icon: SidebarSettingsIcon },
   ];
@@ -242,8 +247,20 @@ const Layout: FC = () => {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-auto px-6 py-7 [scrollbar-gutter:stable] lg:px-9 lg:py-8">
+          <main
+            className={cn(
+              'flex min-h-0 flex-1 flex-col overflow-hidden',
+              (route === '/dashboard' || route === '/practice-stats') && 'learning-canvas',
+            )}
+          >
+            <div
+              className={cn(
+                'min-h-0 flex-1',
+                practiceOwnsScroll
+                  ? 'overflow-hidden'
+                  : 'overflow-auto px-6 py-7 [scrollbar-gutter:stable] lg:px-9 lg:py-8',
+              )}
+            >
               <Outlet />
             </div>
           </main>

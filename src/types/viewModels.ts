@@ -13,6 +13,8 @@ export type PracticeResultView = {
   correct: number;
   wrong: number;
   accuracy: number;
+  review?: number;
+  unanswered?: number;
   bankId: number | null;
   timestamp: string;
 };

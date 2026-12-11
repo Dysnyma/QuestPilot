@@ -7,9 +7,9 @@ use crate::database::{
     Question,
 };
 
-use super::super::validation::{options_to_json, validate_question};
+use super::super::validation::{json_value_to_text, options_to_json, validate_question};
 use super::helpers::{
-    add_operation_log, bank_exists, count_questions, find_question_by_id, map_question,
+    add_operation_log, bank_exists, count_questions, find_question_by_id, find_subject_questions_by_ids, map_question,
     query_questions, select_question_bank_ids,
 };
 
@@ -26,6 +26,10 @@ impl QuestionRepository {
         Self { store }
     }
 
+    pub fn find_for_subject(&self, subject: &str, ids: &[i64]) -> Result<Vec<Question>, String> {
+        self.store.with_connection(|conn| find_subject_questions_by_ids(conn, subject, ids))
+    }
+
     /// 创建单道题目：bank_exists 校验 → INSERT → 更新题库时间 → 写日志 → 返回完整题目。
     pub fn create(&self, bank_id: i64, question: CreateQuestionInput) -> Result<Question, String> {
         if bank_id <= 0 {
@@ -33,21 +37,35 @@ impl QuestionRepository {
         }
         validate_question(&question)?;
         let options_json = options_to_json(&question.options)?;
+        let sub_questions_json = json_value_to_text(&question.sub_questions)?;
+        let source_meta_json = json_value_to_text(&question.source_meta)?;
+        let tags_json = json_value_to_text(&question.tags)?;
         self.store.with_connection(|conn| {
             if !bank_exists(conn, bank_id)? {
                 return Err("题库不存在".to_string());
             }
             conn.execute(
                 "INSERT INTO questions \
-                   (bank_id, type, content, options, answer, analysis, created_at, updated_at) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), datetime('now'))",
+                   (bank_id, type, content, code, options, answer, analysis, sub_questions, \
+                    points, source_qid, source_meta, tags, grading_mode, rubric, \
+                    created_at, updated_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, \
+                         datetime('now'), datetime('now'))",
                 params![
                     bank_id,
                     question.r#type.as_str(),
                     question.content.as_str(),
+                    question.code.as_deref(),
                     options_json,
                     question.answer.as_str(),
                     question.analysis.as_deref(),
+                    sub_questions_json,
+                    question.points,
+                    question.source_qid.as_deref(),
+                    source_meta_json,
+                    tags_json,
+                    question.grading_mode.as_deref(),
+                    question.rubric.as_deref(),
                 ],
             )
             .map_err(|e| format!("创建题目失败: {e}"))?;
@@ -111,9 +129,11 @@ impl QuestionRepository {
                 let mut stmt = tx
                     .prepare(
                         "INSERT INTO questions \
-                           (bank_id, type, content, options, answer, analysis, \
-                            created_at, updated_at) \
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, datetime('now'), datetime('now'))",
+                           (bank_id, type, content, code, options, answer, analysis, \
+                            sub_questions, points, source_qid, source_meta, tags, \
+                            grading_mode, rubric, created_at, updated_at) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, \
+                                 datetime('now'), datetime('now'))",
                     )
                     .map_err(|e| format!("准备题目写入失败: {e}"))?;
                 for q in &valid_questions {
@@ -121,9 +141,17 @@ impl QuestionRepository {
                         bank_id,
                         q.r#type.as_str(),
                         q.content.as_str(),
+                        q.code.as_deref(),
                         options_to_json(&q.options)?,
                         q.answer.as_str(),
                         q.analysis.as_deref(),
+                        json_value_to_text(&q.sub_questions)?,
+                        q.points,
+                        q.source_qid.as_deref(),
+                        json_value_to_text(&q.source_meta)?,
+                        json_value_to_text(&q.tags)?,
+                        q.grading_mode.as_deref(),
+                        q.rubric.as_deref(),
                     ])
                     .map_err(|e| format!("写入题目失败: {e}"))?;
                 }
@@ -176,16 +204,18 @@ impl QuestionRepository {
             return Ok(Vec::new());
         }
         let safe_limit = i64::from(limit.unwrap_or(20).clamp(1, 1000));
+        let columns = "id, bank_id, type, content, code, options, answer, analysis, \
+                       sub_questions, points, source_qid, source_meta, tags, \
+                       grading_mode, rubric, created_at, updated_at";
         self.store.with_connection(|conn| {
             if let Some(qt) = question_type.filter(|v| !v.trim().is_empty()) {
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, bank_id, type, content, options, answer, analysis, \
-                                created_at, updated_at \
+                    .prepare(&format!(
+                        "SELECT {columns} \
                          FROM questions \
                          WHERE bank_id = ?1 AND type = ?2 \
                          ORDER BY RANDOM() LIMIT ?3",
-                    )
+                    ))
                     .map_err(|e| format!("准备随机抽题查询失败: {e}"))?;
                 let rows = stmt
                     .query_map(params![bank_id, qt, safe_limit], map_question)
@@ -194,13 +224,12 @@ impl QuestionRepository {
                     .map_err(|e| format!("读取随机题目失败: {e}"))
             } else {
                 let mut stmt = conn
-                    .prepare(
-                        "SELECT id, bank_id, type, content, options, answer, analysis, \
-                                created_at, updated_at \
+                    .prepare(&format!(
+                        "SELECT {columns} \
                          FROM questions \
                          WHERE bank_id = ?1 \
                          ORDER BY RANDOM() LIMIT ?2",
-                    )
+                    ))
                     .map_err(|e| format!("准备随机抽题查询失败: {e}"))?;
                 let rows = stmt
                     .query_map(params![bank_id, safe_limit], map_question)
@@ -225,6 +254,9 @@ impl QuestionRepository {
     ) -> Result<Option<Question>, String> {
         validate_question(&question)?;
         let options_json = options_to_json(&question.options)?;
+        let sub_questions_json = json_value_to_text(&question.sub_questions)?;
+        let source_meta_json = json_value_to_text(&question.source_meta)?;
+        let tags_json = json_value_to_text(&question.tags)?;
         self.store.with_connection(|conn| {
             let existing = find_question_by_id(conn, id)?;
             if existing.is_none() {
@@ -232,15 +264,27 @@ impl QuestionRepository {
             }
             conn.execute(
                 "UPDATE questions \
-                 SET type = ?1, content = ?2, options = ?3, answer = ?4, analysis = ?5, \
+                 SET type = ?1, content = ?2, code = COALESCE(?3, code), options = ?4, answer = ?5, \
+                     analysis = ?6, sub_questions = COALESCE(?7, sub_questions), \
+                     points = COALESCE(?8, points), source_qid = COALESCE(?9, source_qid), \
+                     source_meta = COALESCE(?10, source_meta), tags = COALESCE(?11, tags), \
+                     grading_mode = COALESCE(?12, grading_mode), rubric = COALESCE(?13, rubric), \
                      updated_at = datetime('now') \
-                 WHERE id = ?6",
+                 WHERE id = ?14",
                 params![
                     question.r#type.as_str(),
                     question.content.as_str(),
+                    question.code.as_deref(),
                     options_json,
                     question.answer.as_str(),
                     question.analysis.as_deref(),
+                    sub_questions_json,
+                    question.points,
+                    question.source_qid.as_deref(),
+                    source_meta_json,
+                    tags_json,
+                    question.grading_mode.as_deref(),
+                    question.rubric.as_deref(),
                     id,
                 ],
             )

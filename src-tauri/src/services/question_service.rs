@@ -57,6 +57,13 @@ impl QuestionService {
         Ok(self.repo.find_by_id(id)?)
     }
 
+    pub fn get_review_questions(&self, subject: &str, ids: &[i64]) -> Result<Vec<Question>, AppError> {
+        if subject.trim().is_empty() || ids.is_empty() || ids.len() > 100 || ids.iter().any(|id| *id <= 0) {
+            return Err("请输入科目和 1 到 100 个有效的题目 ID".into());
+        }
+        Ok(self.repo.find_for_subject(subject, ids)?)
+    }
+
     /// 更新题目内容。
     pub fn update(&self, id: i64, data: CreateQuestionInput) -> Result<Option<Question>, AppError> {
         Ok(self.repo.update(id, data)?)

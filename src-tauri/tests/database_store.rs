@@ -40,12 +40,20 @@ fn sample_single_question(content: &str, answer: &str) -> CreateQuestionInput {
     CreateQuestionInput {
         r#type: "single".to_string(),
         content: content.to_string(),
+        code: None,
         options: Some(json!([
             { "id": "A", "text": "选项 A" },
             { "id": "B", "text": "选项 B" }
         ])),
         answer: answer.to_string(),
         analysis: Some("解析".to_string()),
+        sub_questions: None,
+        points: None,
+        source_qid: None,
+        source_meta: None,
+        tags: None,
+        grading_mode: None,
+        rubric: None,
     }
 }
 
@@ -53,9 +61,17 @@ fn sample_boolean_question(content: &str) -> CreateQuestionInput {
     CreateQuestionInput {
         r#type: "boolean".to_string(),
         content: content.to_string(),
+        code: None,
         options: None,
         answer: "正确".to_string(),
         analysis: None,
+        sub_questions: None,
+        points: None,
+        source_qid: None,
+        source_meta: None,
+        tags: None,
+        grading_mode: None,
+        rubric: None,
     }
 }
 
@@ -93,7 +109,15 @@ fn database_store_records_current_schema_migration_once() {
 
     assert_eq!(
         read_schema_migrations(&db_path),
-        vec![(1, "001_initial_schema".to_string())]
+        vec![
+            (1, "001_initial_schema".to_string()),
+            (2, "002_expand_questions".to_string()),
+            (3, "003_practice_and_grading".to_string()),
+            (4, "004_bank_categories".to_string()),
+            (5, "005_practice_attempt_history".to_string()),
+            (6, "006_subject_catalog".to_string()),
+            (7, "007_practice_record_links".to_string()),
+        ]
     );
 
     let reopened = DatabaseStore::open(&db_path).expect("应能重复打开数据库");
@@ -101,7 +125,15 @@ fn database_store_records_current_schema_migration_once() {
 
     assert_eq!(
         read_schema_migrations(&db_path),
-        vec![(1, "001_initial_schema".to_string())]
+        vec![
+            (1, "001_initial_schema".to_string()),
+            (2, "002_expand_questions".to_string()),
+            (3, "003_practice_and_grading".to_string()),
+            (4, "004_bank_categories".to_string()),
+            (5, "005_practice_attempt_history".to_string()),
+            (6, "006_subject_catalog".to_string()),
+            (7, "007_practice_record_links".to_string()),
+        ]
     );
 }
 
@@ -132,7 +164,15 @@ fn database_store_upgrades_file_without_schema_migration_metadata() {
 
     assert_eq!(
         read_schema_migrations(&db_path),
-        vec![(1, "001_initial_schema".to_string())]
+        vec![
+            (1, "001_initial_schema".to_string()),
+            (2, "002_expand_questions".to_string()),
+            (3, "003_practice_and_grading".to_string()),
+            (4, "004_bank_categories".to_string()),
+            (5, "005_practice_attempt_history".to_string()),
+            (6, "006_subject_catalog".to_string()),
+            (7, "007_practice_record_links".to_string()),
+        ]
     );
 }
 
@@ -144,6 +184,8 @@ fn database_store_writes_bank_questions_and_random_queries() {
         .create(CreateQuestionBankInput {
             name: "  408  ".to_string(),
             description: Some("  数据结构  ".to_string()),
+            subject: None,
+            chapter: None,
         })
         .expect("应能创建题库");
 
@@ -159,9 +201,17 @@ fn database_store_writes_bank_questions_and_random_queries() {
                 CreateQuestionInput {
                     r#type: "boolean".to_string(),
                     content: "Rust 适合做本地核心层".to_string(),
+                    code: None,
                     options: None,
                     answer: "正确".to_string(),
                     analysis: None,
+                    sub_questions: None,
+                    points: None,
+                    source_qid: None,
+                    source_meta: None,
+                    tags: None,
+                    grading_mode: None,
+                    rubric: None,
                 },
                 sample_single_question("无效答案题", "C"),
             ],
@@ -223,6 +273,8 @@ fn database_store_can_open_from_legacy_candidate_when_target_is_missing() {
         .create(CreateQuestionBankInput {
             name: "旧题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("旧数据库应能写入题库");
 
@@ -254,6 +306,8 @@ fn database_store_replaces_empty_target_with_legacy_candidate() {
     .create(CreateQuestionBankInput {
         name: "Electron 题库".to_string(),
         description: Some("来自 Electron 当前数据目录".to_string()),
+        subject: None,
+        chapter: None,
     })
     .expect("候选库应能写入题库");
 
@@ -277,6 +331,8 @@ fn database_store_keeps_target_when_it_has_user_data() {
         .create(CreateQuestionBankInput {
             name: "Tauri 题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("Tauri 库应能写入题库");
 
@@ -286,6 +342,8 @@ fn database_store_keeps_target_when_it_has_user_data() {
     .create(CreateQuestionBankInput {
         name: "Electron 题库".to_string(),
         description: None,
+        subject: None,
+        chapter: None,
     })
     .expect("Electron 候选库应能写入题库");
 
@@ -309,6 +367,8 @@ fn legacy_database_status_reports_explicit_reset_needed() {
         .create(CreateQuestionBankInput {
             name: "Tauri 题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("Tauri 库应能写入题库");
 
@@ -318,6 +378,8 @@ fn legacy_database_status_reports_explicit_reset_needed() {
     .create(CreateQuestionBankInput {
         name: "Electron 题库".to_string(),
         description: None,
+        subject: None,
+        chapter: None,
     })
     .expect("Electron 候选库应能写入题库");
 
@@ -341,6 +403,8 @@ fn replace_target_with_legacy_candidate_backs_up_existing_target() {
         .create(CreateQuestionBankInput {
             name: "Tauri 题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("Tauri 库应能写入题库");
 
@@ -350,6 +414,8 @@ fn replace_target_with_legacy_candidate_backs_up_existing_target() {
     .create(CreateQuestionBankInput {
         name: "Electron 题库".to_string(),
         description: None,
+        subject: None,
+        chapter: None,
     })
     .expect("Electron 候选库应能写入题库");
 
@@ -387,6 +453,8 @@ fn replace_target_with_legacy_candidate_requires_confirmation() {
     .create(CreateQuestionBankInput {
         name: "Electron 题库".to_string(),
         description: None,
+        subject: None,
+        chapter: None,
     })
     .expect("Electron 候选库应能写入题库");
 
@@ -413,6 +481,8 @@ fn replace_target_with_legacy_candidate_rejects_non_candidate_path() {
         .create(CreateQuestionBankInput {
             name: "不应导入的题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("外部库应能写入题库");
 
@@ -458,6 +528,8 @@ fn database_store_updates_reads_and_deletes_banks() {
         .create(CreateQuestionBankInput {
             name: "原题库".to_string(),
             description: Some("原描述".to_string()),
+            subject: None,
+            chapter: None,
         })
         .expect("应能创建题库");
 
@@ -467,6 +539,8 @@ fn database_store_updates_reads_and_deletes_banks() {
             CreateQuestionBankInput {
                 name: "新题库".to_string(),
                 description: Some("新描述".to_string()),
+                subject: None,
+                chapter: None,
             },
         )
         .expect("应能更新题库")
@@ -499,6 +573,8 @@ fn database_store_supports_question_crud_and_pagination_search() {
         .create(CreateQuestionBankInput {
             name: "题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("应能创建题库");
 
@@ -541,12 +617,20 @@ fn database_store_supports_question_crud_and_pagination_search() {
             CreateQuestionInput {
                 r#type: "single".to_string(),
                 content: "平衡二叉树的特点".to_string(),
+                code: None,
                 options: Some(json!([
                     { "id": "A", "text": "左右子树高度差不超过 1" },
                     { "id": "B", "text": "所有结点度数相同" }
                 ])),
                 answer: "A".to_string(),
                 analysis: Some("AVL 树满足该性质".to_string()),
+                sub_questions: None,
+                points: None,
+                source_qid: None,
+                source_meta: None,
+                tags: None,
+                grading_mode: None,
+                rubric: None,
             },
         )
         .expect("应能更新题目")
@@ -581,6 +665,8 @@ fn database_store_supports_practice_records_stats_and_logs() {
         .create(CreateQuestionBankInput {
             name: "练习题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("应能创建题库");
 
@@ -650,6 +736,8 @@ fn database_store_supports_wrong_book_workflow() {
         .create(CreateQuestionBankInput {
             name: "错题题库".to_string(),
             description: None,
+            subject: None,
+            chapter: None,
         })
         .expect("应能创建题库");
     let first = QuestionRepository::new(open_store_at(&db_path))
@@ -967,4 +1055,604 @@ fn database_store_supports_chat_history_crud() {
         .find_by_id(saved.id)
         .expect("删除后查询不应失败")
         .is_none());
+}
+
+#[test]
+fn question_bank_categories_persist_and_can_be_cleared() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let repository = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap());
+    let bank = repository.create(CreateQuestionBankInput {
+        name: "作业".into(),
+        description: None,
+        subject: None,
+        chapter: None,
+    }).unwrap();
+    let changes = |subject: &str, chapter: &str| CreateQuestionBankInput {
+        name: bank.name.clone(),
+        description: None,
+        subject: Some(subject.into()),
+        chapter: Some(chapter.into()),
+    };
+    repository.update(bank.id, changes(" 数据科学 ", " 数据预处理 ")).unwrap();
+    let reopened = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap());
+    let stored = reopened.find_by_id(bank.id).unwrap().unwrap();
+    assert_eq!(stored.subject.as_deref(), Some("数据科学"));
+    assert_eq!(stored.chapter.as_deref(), Some("数据预处理"));
+    assert!(reopened.update(bank.id, changes("", "孤立章节")).is_err());
+    assert_eq!(reopened.update(bank.id, changes("", "")).unwrap().unwrap().subject, None);
+}
+
+#[test]
+fn detailed_practice_logs_split_mixed_attempts_and_retry_without_duplicates() {
+    use questpilot_tauri_lib::database::{PracticeAttemptInput, PracticeAttemptQuestion};
+    use serde_json::json;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let banks = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap());
+    let add = |name: &str| banks.create(CreateQuestionBankInput {
+        name: name.into(), description: None, subject: None, chapter: None,
+    }).unwrap().id;
+    let first = add("作业一");
+    let second = add("作业二");
+    let questions = QuestionRepository::new(DatabaseStore::open(&path).unwrap());
+    let first_question = questions.create(first, sample_boolean_question("第一题")).unwrap().id;
+    let second_question = questions.create(second, sample_boolean_question("第二题")).unwrap().id;
+    let raw = rusqlite::Connection::open(&path).unwrap();
+    raw.execute_batch("CREATE TRIGGER fail_wrong_book BEFORE INSERT ON wrong_book
+                       BEGIN SELECT RAISE(ABORT, 'simulated interruption'); END;").unwrap();
+    let repo = PracticeRepository::new(DatabaseStore::open(&path).unwrap());
+    let commit = |status: &str, key: &str| {
+        let row = |bank_id, position, answer, outcome: &str, is_correct| PracticeAttemptQuestion {
+            bank_id,
+            question_id: if bank_id == first {first_question} else {second_question},
+            position,
+            snapshot: json!({ "type": "single", "content": "旧题干", "answer": "B" }),
+            answer,
+            outcome: outcome.into(),
+            is_correct,
+            first_answer_at: Some("2026-11-28T12:00:01.000Z".into()),
+            last_answer_at: Some("2026-11-28T12:00:04.000Z".into()),
+        };
+        repo.save_attempt(PracticeAttemptInput {
+            attempt_key: key.into(), mode: "exam".into(), status: status.into(),
+            started_at: "2026-11-28T12:00:00.000Z".into(),
+            finished_at: "2026-11-28T12:00:10.000Z".into(), duration_ms: 10_000,
+            questions: vec![
+                row(first, 2, Some(json!("B")), "correct", Some(true)),
+                row(second, 1, None, "unanswered", (status != "abandoned").then_some(false)),
+            ],
+            self_assessments: vec![],
+        })
+    };
+    assert!(commit("submitted", "session-one").is_err());
+    assert!(repo.get_records(first, None).unwrap().is_empty());
+    raw.execute_batch("DROP TRIGGER fail_wrong_book;").unwrap();
+    commit("submitted", "session-one").unwrap();
+    commit("submitted", "session-one").unwrap();
+    commit("abandoned", "session-two").unwrap();
+    let dashboard = StatsRepository::new(DatabaseStore::open(&path).unwrap()).get_dashboard().unwrap();
+    assert_eq!(dashboard.completed_attempts, 1);
+    let wrong_count = raw.query_row("SELECT wrong_count FROM wrong_book WHERE question_id = ?1",
+        [second_question], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(wrong_count, 1);
+    let history = repo.attempt_history(first, 1).unwrap();
+    assert_eq!(history.total_sessions, 2);
+    assert_eq!(history.completed_sessions, 1);
+    assert_eq!(history.average_duration_ms, 10_000);
+    assert_eq!(history.by_type[0].correct, 1);
+    assert_eq!(repo.get_records(first, None).unwrap().len(), 1);
+    assert_eq!(repo.get_records(second, None).unwrap()[0].accuracy, 0);
+    let session = history.sessions.iter().find(|entry| entry.status == "submitted").unwrap();
+    let details = repo.attempt_detail(first, session.id).unwrap();
+    assert_eq!(details[0].position, 2);
+    assert_eq!(details[0].answer, Some(json!("B")));
+    assert_eq!(details[0].snapshot["content"], "旧题干");
+    assert_eq!(details[0].last_answer_at.as_deref(), Some("2026-11-28T12:00:04.000Z"));
+    assert!(repo.attempt_detail(second, session.id).unwrap().is_empty());
+}
+
+#[test]
+fn editing_questions_keeps_import_source_and_scoring_metadata() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let bank = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap())
+        .create(CreateQuestionBankInput { name: "作业".into(), description: None, subject: None, chapter: None }).unwrap();
+    let repo = QuestionRepository::new(DatabaseStore::open(&path).unwrap());
+    let mut input = sample_boolean_question("原始题目");
+    input.source_qid = Some("42".into());
+    input.source_meta = Some(serde_json::json!({"platform":"chaoxing","answer_source":"official"}));
+    input.points = Some(2.0);
+    input.rubric = Some("标准".into());
+    let old = repo.create(bank.id, input).unwrap();
+    let changed = repo.update(old.id, sample_boolean_question("修改题目")).unwrap().unwrap();
+    assert_eq!(changed.source_qid, old.source_qid);
+    assert_eq!(changed.source_meta, old.source_meta);
+    assert_eq!(changed.points, Some(2.0));
+    assert_eq!(changed.rubric.as_deref(), Some("标准"));
+}
+
+#[test]
+fn fill_questions_keep_per_blank_alternatives_and_allow_literal_pipes() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let bank = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap()).create(CreateQuestionBankInput {
+        name: "填空".into(), description: None, subject: None, chapter: None,
+    }).unwrap();
+    let repo = QuestionRepository::new(DatabaseStore::open(&path).unwrap());
+    let make_input = |meta| {
+        let mut input = sample_boolean_question("填写 ____ 和 ____。");
+        input.r#type = "fill".into();
+        input.answer = "append()|a|b".into();
+        input.source_meta = Some(meta);
+        input
+    };
+    let mut metadata = serde_json::json!({
+        "platform": "chaoxing", "blank_count": 2,
+        "fill_answers": [["append()", "append"], ["a|b", "a | b"]]
+    });
+    let saved = repo.create(bank.id, make_input(metadata.clone())).unwrap();
+    assert_eq!(repo.find_by_id(saved.id).unwrap().unwrap().source_meta.as_ref(), Some(&metadata));
+    metadata["fill_answers"][1] = serde_json::json!([]);
+    assert!(repo.update(saved.id, make_input(metadata)).is_err());
+    assert_eq!(repo.find_by_id(saved.id).unwrap().unwrap().source_meta, saved.source_meta);
+}
+
+#[test]
+fn learning_backup_keeps_coding_attempts_self_assessments_and_templates() {
+    use questpilot_tauri_lib::database::{backup, ExamQuota, ExamTemplate, PracticeAttemptInput,
+        PracticeAttemptQuestion, SelfAssessment};
+    use serde_json::json;
+
+    let directory = tempfile::tempdir().unwrap();
+    let live = directory.path().join("原始 数据.db");
+    let backup_path = directory.path().join("课程备份.qpbackup");
+    let restored = directory.path().join("已恢复.db");
+    let bank = QuestionBankRepository::new(DatabaseStore::open(&live).unwrap())
+        .create(CreateQuestionBankInput {
+            name: "作业四".into(), description: None, subject: Some("数据科学".into()), chapter: None,
+        }).unwrap();
+    let questions = QuestionRepository::new(DatabaseStore::open(&live).unwrap());
+    let mut code = sample_boolean_question("写出代码");
+    code.r#type = "coding".into();
+    code.answer = "print(1)".into();
+    let coding = questions.create(bank.id, code).unwrap();
+    let missed = questions.create(bank.id, sample_boolean_question("判断题")).unwrap();
+    let raw = rusqlite::Connection::open(&live).unwrap();
+    raw.execute("INSERT INTO settings (key, value) VALUES ('ai_api_key', 'fake-test-credential')", []).unwrap();
+
+    let practice = PracticeRepository::new(DatabaseStore::open(&live).unwrap());
+    practice.save_exam_templates(vec![ExamTemplate {
+        name: "期末".into(), bank_ids: vec![bank.id], minutes: 45,
+        quotas: vec![ExamQuota { kind: "coding".into(), count: 1, points: 5.0 }],
+    }]).unwrap();
+    practice.save_attempt(PracticeAttemptInput {
+        attempt_key: "backup-test".into(), mode: "ordered".into(), status: "submitted".into(),
+        self_assessments: vec![SelfAssessment { question_id: coding.id, score: None, note: "初次手推有遗漏".into(), checked_points: vec!["写出关键步骤".into()] }],
+        started_at: "2026-11-28T12:00:00Z".into(), finished_at: "2026-11-28T12:00:10Z".into(),
+        duration_ms: 10_000,
+        questions: vec![
+            PracticeAttemptQuestion {
+                bank_id: bank.id, question_id: coding.id, position: 1, snapshot: json!({"type":"coding","content": coding.content, "points":5, "flagged": true}),
+                answer: Some(json!("print(2)")), outcome: "review".into(), is_correct: None,
+                first_answer_at: None, last_answer_at: None,
+            },
+            PracticeAttemptQuestion {
+                bank_id: bank.id, question_id: missed.id, position: 2, snapshot: json!({"type":"boolean"}),
+                answer: Some(json!("错误")), outcome: "incorrect".into(), is_correct: Some(false),
+                first_answer_at: None, last_answer_at: None,
+            },
+        ],
+    }).unwrap();
+    let saved_inline = practice.self_assessments("backup-test").unwrap();
+    assert_eq!(saved_inline[0].note, "初次手推有遗漏");
+    assert_eq!(saved_inline[0].score, None);
+    assert_eq!(saved_inline[0].checked_points, vec!["写出关键步骤"]);
+    assert!(practice.save_self_assessment("backup-test", SelfAssessment {
+        question_id: coding.id, score: Some(6.0), note: String::new(), checked_points: vec![],
+    }).is_err());
+    practice.save_self_assessment("backup-test", SelfAssessment {
+        question_id: coding.id, score: Some(2.5), note: "输出值错误".into(),
+        checked_points: saved_inline[0].checked_points.clone(),
+    }).unwrap();
+    let exported = backup::export_learning_backup(&live, &backup_path).unwrap();
+    assert_eq!((exported.banks, exported.questions, exported.attempts, exported.answers, exported.wrong_questions), (1, 2, 1, 2, 1));
+    let stored = rusqlite::Connection::open(&backup_path).unwrap();
+    let copied_key: i64 = stored.query_row("SELECT COUNT(*) FROM settings WHERE key = 'ai_api_key'", [], |row| row.get(0)).unwrap();
+    assert_eq!(copied_key, 0);
+    DatabaseStore::open(&restored).unwrap();
+    assert!(backup::restore_learning_backup(&restored, &live).is_err());
+    assert_eq!(backup::restore_learning_backup(&restored, &backup_path).unwrap().answers, 2);
+    assert!(backup::restore_learning_backup(&restored, &backup_path).is_err());
+    let store = || DatabaseStore::open(&restored).unwrap();
+    let repo = PracticeRepository::new(store());
+    let history = repo.attempt_history(bank.id, 1).unwrap();
+    let rows = repo.attempt_detail(bank.id, history.sessions[0].id).unwrap();
+    assert_eq!(rows[0].snapshot["flagged"], true);
+    assert_eq!(rows[0].answer, Some(json!("print(2)")));
+    let restored_assessments = repo.self_assessments("backup-test").unwrap();
+    assert_eq!(restored_assessments[0].score, Some(2.5));
+    assert_eq!(restored_assessments[0].note, "输出值错误");
+    assert_eq!(restored_assessments[0].checked_points, vec!["写出关键步骤"]);
+    assert_eq!(repo.exam_templates().unwrap()[0].quotas[0].points, 5.0);
+    let coding = QuestionRepository::new(store()).find_by_id(coding.id).unwrap().unwrap();
+    assert_eq!(coding.r#type, "coding");
+    assert_eq!(coding.answer, "print(1)");
+    assert_eq!(WrongBookRepository::new(store()).get_counts_by_bank().unwrap()[0].count, 1);
+}
+
+#[test]
+fn supplements_answers_in_place_and_rejects_a_stale_conflict() {
+    use questpilot_tauri_lib::services::chaoshi_import::supplement_answers;
+
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let bank = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap())
+        .create(CreateQuestionBankInput { name: "学习通作业".into(), description: None, subject: None, chapter: None }).unwrap();
+    let store = DatabaseStore::open(&path).unwrap();
+    let repo = QuestionRepository::new(DatabaseStore::open(&path).unwrap());
+    let mut input = sample_boolean_question("原题目");
+    input.source_qid = Some("42".into());
+    input.source_meta = Some(serde_json::json!({"platform": "chaoxing", "question_number": 1, "answer_source": "reference"}));
+    let question = repo.create(bank.id, input).unwrap();
+    let grade = r#"<div class="questionLi" id="question42"><span class="rightAnswerContent">错误</span></div>"#;
+    let preview = supplement_answers(&store, bank.id, grade, None).unwrap();
+    assert_eq!(preview.changes[0].question_id, question.id);
+    assert_eq!(preview.changes[0].current_source.as_deref(), Some("reference"));
+    assert_eq!(preview.changes[0].source, "official");
+    assert_eq!(repo.find_by_id(question.id).unwrap().unwrap().answer, question.answer);
+    let selected = preview.changes;
+    let updated = supplement_answers(&store, bank.id, grade, Some(selected.clone())).unwrap();
+    assert_eq!(updated.updated, 1);
+    let changed = repo.find_by_id(question.id).unwrap().unwrap();
+    assert_eq!(changed.bank_id, bank.id);
+    assert_eq!(changed.answer, "错误");
+    assert_eq!(changed.source_meta.unwrap()["answer_source"], "official");
+    assert!(supplement_answers(&store, bank.id, grade, Some(selected)).is_err());
+}
+
+#[test]
+fn analytics_deduplicates_mixed_exams_and_keeps_outcomes_and_filters_distinct() {
+    use questpilot_tauri_lib::database::{
+        analytics::{get_practice_analytics, AnalyticsFilter}, PracticeAttemptInput,
+        PracticeAttemptQuestion, SelfAssessment,
+    };
+    use serde_json::json;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("questpilot.db");
+    let banks = QuestionBankRepository::new(DatabaseStore::open(&path).unwrap());
+    let create_bank = |name: &str, chapter: &str| banks.create(CreateQuestionBankInput {
+        name: name.into(), description: None, subject: Some("数据科学".into()), chapter: Some(chapter.into()),
+    }).unwrap().id;
+    let first = create_bank("作业二", "数据预处理");
+    let second = create_bank("作业四", "编程");
+    let repo = PracticeRepository::new(DatabaseStore::open(&path).unwrap());
+    let item = |bank_id, question_id, kind: &str, result: &str, right, answered, flagged| PracticeAttemptQuestion {
+        bank_id, question_id, position: question_id,
+        snapshot: json!({ "type": kind, "content": "题目", "points": 2, "answer": "参考", "flagged": flagged }),
+        answer: if answered { Some(json!("作答")) } else { None },
+        outcome: result.into(), is_correct: right, first_answer_at: None, last_answer_at: None,
+    };
+    let save = |key: &str, date: &str, status: &str, duration_ms, questions| {
+        repo.save_attempt(PracticeAttemptInput {
+            attempt_key: key.into(), mode: "exam".into(), status: status.into(),
+            started_at: date.into(), finished_at: date.into(), duration_ms, questions, self_assessments: vec![],
+        }).unwrap();
+    };
+    save("mixed", "2026-11-01T12:00:00Z", "submitted", 20_000, vec![
+        item(first, 1, "single", "incorrect", Some(false), true, true),
+        item(second, 2, "coding", "review", None, true, false),
+    ]);
+    save("resume", "2026-11-03T12:00:00Z", "timed_out", 40_000, vec![
+        item(first, 1, "single", "correct", Some(true), true, false),
+        item(first, 3, "single", "unanswered", Some(false), false, false),
+        item(second, 2, "coding", "review", None, true, false),
+    ]);
+    save("abandoned", "2026-11-04T12:00:00Z", "abandoned", 90_000, vec![
+        item(first, 1, "single", "incorrect", Some(false), true, false),
+    ]);
+    repo.save_self_assessment("mixed", SelfAssessment { question_id: 2, score: Some(0.5), note: "".into(), checked_points: vec![] }).unwrap();
+    let store = DatabaseStore::open(&path).unwrap();
+    let stats = get_practice_analytics(&store, AnalyticsFilter::default()).unwrap();
+    assert_eq!((stats.activity.completed, stats.activity.timed_out, stats.activity.abandoned), (2, 1, 1));
+    assert_eq!(stats.activity.duration_ms, 60_000);
+    assert_eq!(stats.activity.median_ms, Some(30_000));
+    assert_eq!((stats.answers.seen, stats.answers.answered, stats.answers.graded, stats.answers.correct), (5, 4, 3, 1));
+    assert_eq!((stats.answers.incorrect, stats.answers.unanswered, stats.answers.flagged), (1, 1, 1));
+    assert_eq!((stats.answers.pending_self, stats.answers.self_graded, stats.answers.partial_self), (1, 1, 1));
+    assert_eq!((stats.answers.earned_points, stats.answers.graded_points), (2.5, 8.0));
+    assert_eq!(stats.unique_questions, 3);
+    assert_eq!(stats.questions[0].recovered, 1);
+    assert_eq!(stats.by_subject[0].completed, 2);
+    assert_eq!(stats.by_chapter.len(), 2);
+    assert_eq!(stats.recent[2].banks, vec![first, second]);
+    let selected = get_practice_analytics(&store, AnalyticsFilter {
+        chapter: Some("编程".into()), mode: Some("exam".into()),
+        since: Some("2026-11-02T00:00:00Z".into()), until: Some("2026-11-04T00:00:00Z".into()),
+        ..Default::default()
+    }).unwrap();
+    assert_eq!(selected.activity.completed, 1);
+    assert_eq!(selected.answers.seen, 1);
+    assert_eq!(selected.answers.pending_self, 1);
+    assert_eq!(selected.activity.duration_ms, 40_000);
+    let selected_session = &selected.recent[0];
+    assert_eq!(selected_session.banks, vec![second]);
+    let review = repo.attempt_review(selected_session.session_id).unwrap().unwrap();
+    assert_eq!(review.attempt_key, "resume");
+    assert_eq!(review.status, "timed_out");
+    assert_eq!(review.duration_ms, 40_000);
+    assert_eq!(
+        review.questions.iter().map(|row| (row.position, row.bank_id)).collect::<Vec<_>>(),
+        vec![(1, first), (2, second), (3, first)],
+    );
+    assert_eq!(review.questions[2].outcome, "unanswered");
+    assert!(repo.attempt_review(i64::MAX).unwrap().is_none());
+    assert!(get_practice_analytics(&store, AnalyticsFilter {
+        since: Some("invalid".into()), ..Default::default()
+    }).is_err());
+}
+
+#[test]
+fn clearing_learning_data_keeps_other_subjects_and_question_banks() {
+    use questpilot_tauri_lib::database::{
+        analytics::{get_practice_analytics, AnalyticsFilter},
+        repositories::practice_repo::LearningHistoryScope,
+        PracticeAttemptInput, PracticeAttemptQuestion, SelfAssessment,
+    };
+    let folder = tempdir().unwrap();
+    let path = folder.path().join("questpilot.db");
+    let open = || DatabaseStore::open(&path).unwrap();
+    let banks = QuestionBankRepository::new(open());
+    let create_bank = |name: &str, subject: Option<&str>| {
+        banks.create(CreateQuestionBankInput {
+            name: name.into(),
+            description: None,
+            subject: subject.map(str::to_string),
+            chapter: None,
+        }).unwrap().id
+    };
+    let data = create_bank("预处理", Some("数据科学"));
+    let data_two = create_bank("算法", Some("数据科学"));
+    let python = create_bank("练习题", Some("Python"));
+    let unclassified = create_bank("旧题库", None);
+    let items = QuestionRepository::new(open());
+    let repo = PracticeRepository::new(open());
+    let conn = Connection::open(&path).unwrap();
+    let bank_ids = [data, data_two, python, unclassified];
+    let question_ids = bank_ids.map(|bank| {
+        let q = items.create(bank, sample_single_question("测试题", "A")).unwrap();
+        conn.execute("INSERT INTO fsrs_state (question_id, bank_id) VALUES (?1, ?2)", [q.id, bank]).unwrap();
+        conn.execute("INSERT INTO wrong_book (question_id, bank_id, wrong_count) VALUES (?1, ?2, 3)", [q.id, bank]).unwrap();
+        repo.save_record(PracticeRecordInput { bank_id: bank, total: 1, correct: 1, wrong: 0, accuracy: 100 }).unwrap();
+        q.id
+    });
+    repo.save_attempt(PracticeAttemptInput {
+        attempt_key: "mixed".into(),
+        mode: "exam".into(),
+        status: "submitted".into(),
+        started_at: "2026-11-15T12:00:00Z".into(),
+        finished_at: "2026-11-15T12:00:30Z".into(),
+        duration_ms: 30_000,
+        questions: bank_ids.into_iter().zip(question_ids).enumerate().map(|(i, (bank_id, question_id))| {
+            PracticeAttemptQuestion {
+                bank_id, question_id, position: i as i64 + 1,
+                snapshot: json!({"type": "short", "content": "测试题", "answer": "示例", "points": 1, "flagged": true}),
+                answer: Some(json!("作答")),
+                outcome: "review".into(), is_correct: None,
+                first_answer_at: None, last_answer_at: None,
+            }
+        }).collect(),
+        self_assessments: vec![],
+    }).unwrap();
+    for question_id in [question_ids[0], question_ids[2]] {
+        repo.save_self_assessment("mixed", SelfAssessment {
+            question_id, score: Some(0.5), note: "自评".into(), checked_points: vec![],
+        }).unwrap();
+    }
+    conn.execute("INSERT INTO drafts (id, data) VALUES (1, '{}')", []).unwrap();
+    conn.execute("INSERT INTO operation_logs (action) VALUES ('学习通导入')", []).unwrap();
+    let non_practice_logs: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM operation_logs WHERE action NOT IN ('答题日志', '完成练习')",
+        [], |row| row.get(0),
+    ).unwrap();
+    assert!(repo.clear_learning_history(LearningHistoryScope::Subject { name: " ".into() }).is_err());
+    let stats_for = |subject: Option<&str>| get_practice_analytics(&open(), AnalyticsFilter {
+        subject: subject.map(str::to_string), ..Default::default()
+    }).unwrap();
+    assert_eq!(stats_for(Some("数据科学")).answers.seen, 2);
+    assert_eq!(stats_for(Some("")).recent[0].banks, vec![unclassified]);
+    assert_eq!(stats_for(None).activity.completed, 1);
+
+    repo.clear_learning_history(LearningHistoryScope::Subject { name: "数据科学".into() }).unwrap();
+    assert!(stats_for(Some("数据科学")).recent.is_empty());
+    assert_eq!(stats_for(None).recent[0].banks, vec![python, unclassified]);
+    assert_eq!(repo.self_assessments("mixed").unwrap()[0].question_id, question_ids[2]);
+    assert_eq!(repo.self_assessments("mixed").unwrap().len(), 1);
+    let history_tables = ["practice_sessions", "answer_attempts", "practice_records", "wrong_book", "fsrs_state"];
+    for table in history_tables {
+        let kept = conn.prepare(&format!("SELECT bank_id FROM {table} ORDER BY bank_id")).unwrap()
+            .query_map([], |row| row.get::<_,i64>(0)).unwrap().collect::<Result<Vec<_>,_>>().unwrap();
+        assert_eq!(kept, vec![python, unclassified], "{table}");
+    }
+    repo.clear_learning_history(LearningHistoryScope::Uncategorized).unwrap();
+    assert!(stats_for(Some("")).recent.is_empty());
+    assert_eq!(stats_for(None).recent[0].banks, vec![python]);
+
+    repo.clear_learning_history(LearningHistoryScope::All).unwrap();
+    repo.clear_learning_history(LearningHistoryScope::All).unwrap();
+    assert!(stats_for(None).recent.is_empty());
+    for table in history_tables {
+        let count: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+        assert_eq!(count, 0, "{table}");
+    }
+    for (table, expected) in [("questions", 4), ("question_banks", 4), ("subjects", 2), ("drafts", 1), ("operation_logs", non_practice_logs)] {
+        let count: i64 = conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0)).unwrap();
+        assert_eq!(count, expected, "{table}");
+    }
+}
+
+#[test]
+fn single_log_deletion_updates_stats_and_preserves_other_attempts_after_migration_and_restore() {
+    use questpilot_tauri_lib::database::{
+        analytics::{get_practice_analytics, AnalyticsFilter},
+        backup::{export_learning_backup, restore_learning_backup},
+        today_review::get_today_review,
+        PracticeAttemptInput, PracticeAttemptQuestion, SelfAssessment,
+    };
+
+    let folder = tempdir().unwrap();
+    let db = folder.path().join("old.db");
+    let open = || DatabaseStore::open(&db).unwrap();
+    let banks = QuestionBankRepository::new(open());
+    let create = |name: &str| {
+        banks.create(CreateQuestionBankInput {
+            name: name.into(),
+            description: None,
+            subject: None,
+            chapter: None,
+        }).unwrap().id
+    };
+    let first = create("作业一");
+    let second = create("作业二");
+    let questions = QuestionRepository::new(open());
+    let first_q = questions.create(first, sample_boolean_question("练习题")).unwrap().id;
+    let second_q = questions.create(second, sample_boolean_question("另一题")).unwrap().id;
+    let repo = PracticeRepository::new(open());
+    let record = |bank_id, question_id, position, kind: &str, flagged| PracticeAttemptQuestion {
+        bank_id, question_id, position,
+        snapshot: json!({"type":kind, "content":"作答", "points":1, "answer":"正确", "flagged":flagged}),
+        answer: Some(json!("正确")),
+        outcome: if kind == "short" { "review" } else { "correct" }.into(),
+        is_correct: (kind != "short").then_some(true),
+        first_answer_at: None,
+        last_answer_at: None,
+    };
+    let save = |attempt_key: &str, mode: &str, time: &str, questions| {
+        repo.save_attempt(PracticeAttemptInput {
+            attempt_key: attempt_key.into(), mode: mode.into(), status: "submitted".into(),
+            started_at: time.into(), finished_at: time.into(), duration_ms: 90_000,
+            questions, self_assessments: vec![],
+        }).unwrap();
+    };
+    save("keep", "ordered", "2026-11-15T13:10:11.100Z", vec![
+        record(first, first_q, 1, "boolean", false),
+    ]);
+    save("remove", "exam", "2026-11-15T13:10:11.800Z", vec![
+        record(first, first_q, 1, "boolean", true),
+        record(second, second_q, 2, "short", false),
+    ]);
+    repo.save_self_assessment("remove", SelfAssessment {
+        question_id: second_q, score: Some(0.5), note: "会随场次删除".into(), checked_points: vec![],
+    }).unwrap();
+    repo.save_record(PracticeRecordInput {
+        bank_id: first, total: 2, correct: 0, wrong: 2, accuracy: 0,
+    }).unwrap();
+    let history = repo.attempt_history(first, 1).unwrap();
+    let remove_id = history.sessions[0].id;
+    assert_eq!(history.sessions[0].bank_count, 2);
+
+    let package = folder.path().join("old.qpbackup");
+    export_learning_backup(&db, &package).unwrap();
+    for (path, is_backup) in [(&db, false), (&package, true)] {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "PRAGMA foreign_keys=OFF;
+             DROP INDEX idx_practice_records_session;
+             ALTER TABLE practice_records DROP COLUMN session_id;
+             DELETE FROM schema_migrations WHERE version = 7;",
+        ).unwrap();
+        if is_backup { conn.pragma_update(None, "user_version", 2).unwrap(); }
+    }
+    let restored = folder.path().join("restored.db");
+    drop(DatabaseStore::open(&restored).unwrap());
+    restore_learning_backup(&restored, &package).unwrap();
+
+    for path in [&db, &restored] {
+        let store = DatabaseStore::open(path).unwrap();
+        let repo = PracticeRepository::new(DatabaseStore::open(path).unwrap());
+
+        repo.delete_attempt(second, remove_id).unwrap();
+        assert_eq!(repo.attempt_history(first, 1).unwrap().total_sessions, 2);
+        assert_eq!(repo.get_records(first, None).unwrap().len(), 3);
+        assert_eq!(get_today_review(&store).unwrap()[0].question_id, first_q);
+
+        repo.delete_attempt(first, remove_id).unwrap();
+        repo.delete_attempt(first, remove_id).unwrap();
+        let stats = get_practice_analytics(&store, AnalyticsFilter::default()).unwrap();
+        assert_eq!(stats.activity.completed, 1);
+        assert_eq!(stats.answers.seen, 1);
+        assert_eq!(repo.attempt_history(first, 1).unwrap().sessions[0].attempt_key, "keep");
+        assert_eq!(repo.attempt_history(second, 1).unwrap().total_sessions, 0);
+        assert!(repo.attempt_detail(first, remove_id).unwrap().is_empty());
+        assert!(repo.self_assessments("remove").unwrap().is_empty());
+        assert!(get_today_review(&store).unwrap().is_empty());
+        let records = repo.get_records(first, None).unwrap();
+        assert_eq!(records.len(), 2);
+        assert!(records.iter().any(|row| row.accuracy == 0));
+        assert!(records.iter().any(|row| row.accuracy == 100));
+        assert!(QuestionRepository::new(DatabaseStore::open(path).unwrap()).find_by_id(second_q).unwrap().is_some());
+    }
+}
+
+#[test]
+fn subjects_survive_without_banks_and_rename_keeps_existing_bank_ids_and_chapters() {
+    use questpilot_tauri_lib::database::backup;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("questpilot.db");
+    let store = || DatabaseStore::open(&path).unwrap();
+    let banks = QuestionBankRepository::new(store());
+    let first = banks.create(CreateQuestionBankInput {
+        name: "作业二".into(), description: None, subject: Some("数据科学".into()), chapter: Some("数据预处理".into()),
+    }).unwrap();
+    let second = banks.create(CreateQuestionBankInput {
+        name: "作业三".into(), description: None, subject: Some("数据科学".into()), chapter: Some("数据可视化".into()),
+    }).unwrap();
+    drop(banks);
+    let legacy = rusqlite::Connection::open(&path).unwrap();
+    legacy.execute_batch(
+        "DROP TRIGGER subjects_from_bank_insert;
+         DROP TRIGGER subjects_from_bank_update;
+         DROP TABLE subjects;
+         DELETE FROM schema_migrations WHERE version = 6;",
+    ).unwrap();
+    drop(legacy);
+
+    let banks = QuestionBankRepository::new(store());
+    assert_eq!(banks.list_subjects().unwrap(), vec!["数据科学"]);
+    banks.create_subject("  高等数学  ".into()).unwrap();
+    assert!(banks.create_subject("高等数学".into()).is_err());
+    assert!(banks.create_subject("   ".into()).is_err());
+    assert!(banks.rename_subject("数据科学", "高等数学".into()).is_err());
+    assert!(banks.rename_subject("不存在", "学科".into()).is_err());
+    banks.rename_subject("数据科学", "数据科学导论".into()).unwrap();
+    banks.rename_subject("高等数学", "线性代数".into()).unwrap();
+    assert_eq!(banks.list_subjects().unwrap(), vec!["数据科学导论", "线性代数"]);
+    for (id, chapter) in [(first.id, "数据预处理"), (second.id, "数据可视化")] {
+        let bank = banks.find_by_id(id).unwrap().unwrap();
+        assert_eq!(bank.subject.as_deref(), Some("数据科学导论"));
+        assert_eq!(bank.chapter.as_deref(), Some(chapter));
+    }
+    assert_eq!(banks.list_all().unwrap().len(), 2);
+
+    let package = directory.path().join("学习.qpbackup");
+    let restored = directory.path().join("restored.db");
+    DatabaseStore::open(&restored).unwrap();
+    backup::export_learning_backup(&path, &package).unwrap();
+    backup::restore_learning_backup(&restored, &package).unwrap();
+    let imported = QuestionBankRepository::new(DatabaseStore::open(&restored).unwrap());
+    assert_eq!(imported.list_subjects().unwrap(), vec!["数据科学导论", "线性代数"]);
+
+    let old_package = directory.path().join("旧版.qpbackup");
+    std::fs::copy(&package, &old_package).unwrap();
+    let old = rusqlite::Connection::open(&old_package).unwrap();
+    old.execute_batch("DROP TRIGGER subjects_from_bank_insert;
+                       DROP TRIGGER subjects_from_bank_update;
+                       DROP TABLE subjects;
+                       PRAGMA user_version = 1;").unwrap();
+    drop(old);
+    let legacy_restored = directory.path().join("legacy-restored.db");
+    DatabaseStore::open(&legacy_restored).unwrap();
+    backup::restore_learning_backup(&legacy_restored, &old_package).unwrap();
+    let imported = QuestionBankRepository::new(DatabaseStore::open(&legacy_restored).unwrap());
+    assert_eq!(imported.list_subjects().unwrap(), vec!["数据科学导论"]);
 }

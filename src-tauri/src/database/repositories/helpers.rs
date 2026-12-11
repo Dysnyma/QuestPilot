@@ -53,9 +53,43 @@ pub fn find_question_by_id(connection: &Connection, id: i64) -> Result<Option<Qu
         .map_err(|e| format!("读取题目失败: {e}"))
 }
 
+pub fn find_subject_questions_by_ids(
+    connection: &Connection,
+    subject: &str,
+    ids: &[i64],
+) -> Result<Vec<Question>, String> {
+    let sql = format!(
+        "WITH requested AS (
+             SELECT value AS question_id, MIN(CAST(key AS INTEGER)) AS position
+             FROM json_each(?1) GROUP BY value
+         )
+         {}
+         JOIN requested ON requested.question_id = questions.id
+         WHERE EXISTS (
+             SELECT 1 FROM question_banks b WHERE b.id = questions.bank_id AND b.subject = ?2
+         )
+         ORDER BY requested.position",
+        question_select_prefix(),
+    );
+    let ids = serde_json::to_string(ids).map_err(|error| error.to_string())?;
+    query_question_rows(connection, &sql, params![ids, subject])
+}
+
 pub fn map_question(row: &rusqlite::Row<'_>) -> rusqlite::Result<Question> {
-    let options_text: Option<String> = row.get(4)?;
+    let options_text: Option<String> = row.get(5)?;
     let options = options_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let sub_questions_text: Option<String> = row.get(8)?;
+    let sub_questions = sub_questions_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let source_meta_text: Option<String> = row.get(11)?;
+    let source_meta = source_meta_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let tags_text: Option<String> = row.get(12)?;
+    let tags = tags_text
         .as_deref()
         .and_then(|v| serde_json::from_str(v).ok());
     Ok(Question {
@@ -63,11 +97,19 @@ pub fn map_question(row: &rusqlite::Row<'_>) -> rusqlite::Result<Question> {
         bank_id: row.get(1)?,
         r#type: row.get(2)?,
         content: row.get(3)?,
+        code: row.get(4)?,
         options,
-        answer: row.get(5)?,
-        analysis: row.get(6)?,
-        created_at: row.get(7)?,
-        updated_at: row.get(8)?,
+        answer: row.get(6)?,
+        analysis: row.get(7)?,
+        sub_questions,
+        points: row.get(9)?,
+        source_qid: row.get(10)?,
+        source_meta,
+        tags,
+        grading_mode: row.get(13)?,
+        rubric: row.get(14)?,
+        created_at: row.get(15)?,
+        updated_at: row.get(16)?,
     })
 }
 
@@ -277,7 +319,8 @@ pub fn map_chat_history(row: &rusqlite::Row<'_>) -> rusqlite::Result<ChatHistory
 // ── 私有 SQL 构建 helper ───────────────────────────────────────────────────────
 
 fn question_columns_sql() -> &'static str {
-    "id, bank_id, type, content, options, answer, analysis, created_at, updated_at"
+    "id, bank_id, type, content, code, options, answer, analysis, sub_questions, \
+     points, source_qid, source_meta, tags, grading_mode, rubric, created_at, updated_at"
 }
 
 fn by_id_clause_sql() -> &'static str {

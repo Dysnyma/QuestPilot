@@ -1,4 +1,4 @@
-import { Field, TextInput } from '../../../components/ui';
+import { Field, TextareaInput } from '../../../components/ui';
 
 type FillBlankAnswersProps = {
   blankCount: number;
@@ -18,17 +18,20 @@ const FillBlankAnswers = ({
       </div>
     ) : (
       <div className="space-y-3">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          每行填写一种可接受答案，第一行作为主要参考答案。
+        </p>
         {Array.from({ length: blankCount }).map((_, index) => (
-          <div key={index} className="grid gap-3 sm:grid-cols-[80px_minmax(0,1fr)] sm:items-center">
-            <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">
-              第 {index + 1} 空
-            </span>
-            <TextInput
+          <label key={index} className="grid gap-1.5 text-sm font-medium">
+            <span>第 {index + 1} 空的可接受答案</span>
+            <TextareaInput
+              rows={2}
               value={fillAnswers[index] || ''}
-              onChange={(e) => onUpdateFillAnswer(index, e.target.value)}
-              placeholder={`请输入第 ${index + 1} 空的答案`}
+              onChange={(event) => onUpdateFillAnswer(index, event.target.value)}
+              placeholder="每行一种答案"
+              className="font-mono text-sm"
             />
-          </div>
+          </label>
         ))}
       </div>
     )}

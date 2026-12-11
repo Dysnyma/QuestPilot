@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { exportQuestionBank, importQuestions, parseCsvFile, selectCsvFile } from '../../../api';
+import { exportQuestionBank, getQuestionById } from '../../../api';
+import { toast } from 'sonner';
+import { setFillGradingReport } from '../../../lib/fillGradingReview';
 import type {
   CreateQuestionBankInput,
   CreateQuestionInput,
@@ -51,10 +53,11 @@ export const useQuestionPreview = () => {
     editQuestion,
   } = useQuestions();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const bankIdFromUrl = searchParams.get('bankId');
-
+  const editQuestionId = Number(searchParams.get('editQuestionId'));
   const [selectedBank, setSelectedBank] = useState<QuestionBank | null>(null);
+  const selectedBankId = selectedBank?.id;
   const [searchInput, setSearchInput] = useState('');
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -66,7 +69,6 @@ export const useQuestionPreview = () => {
   const [editQuestionDialogOpen, setEditQuestionDialogOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [csvImporting, setCsvImporting] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
 
   const loadQuestions = useCallback(
@@ -96,6 +98,44 @@ export const useQuestionPreview = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterType]);
 
+  useEffect(() => {
+    if (
+      !selectedBankId ||
+      selectedBankId !== Number(bankIdFromUrl) ||
+      !Number.isSafeInteger(editQuestionId) ||
+      editQuestionId <= 0
+    )
+      return;
+    let active = true;
+    void getQuestionById(editQuestionId)
+      .then((question) => {
+        if (!active) return;
+        if (question?.bankId === selectedBankId && question.type === 'fill') {
+          setEditingQuestion(question);
+          setEditQuestionDialogOpen(true);
+        } else {
+          toast.error('找不到原填空题');
+        }
+      })
+      .catch(() => {
+        if (active) toast.error('读取原填空题失败');
+      })
+      .finally(() => {
+        if (!active) return;
+        setSearchParams(
+          (previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete('editQuestionId');
+            return next;
+          },
+          { replace: true },
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [bankIdFromUrl, editQuestionId, selectedBankId, setSearchParams]);
+
   const handleSelectAll = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) {
       selectAll();
@@ -122,6 +162,13 @@ export const useQuestionPreview = () => {
     setSelectedBank(null);
     resetQuestions();
     setSearchInput('');
+    if (bankIdFromUrl && selectedBank) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('bankId');
+      next.delete('editQuestionId');
+      next.set('subject', selectedBank.subject ?? '');
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleSearch = useCallback(() => {
@@ -241,29 +288,6 @@ export const useQuestionPreview = () => {
     }
   };
 
-  const handleCsvImport = async () => {
-    if (!selectedBank) return;
-    setCsvImporting(true);
-    try {
-      const fileResult = await selectCsvFile();
-      if (!fileResult.success || !fileResult.filePath) return;
-      const parseResult = await parseCsvFile(fileResult.filePath);
-      if (!parseResult.valid || parseResult.valid.length === 0) {
-        alert('未解析出有效题目，请检查 CSV 格式');
-        return;
-      }
-      const importResult = await importQuestions(selectedBank.id, parseResult.valid);
-      alert(
-        `导入完成：成功 ${importResult.success} 道${importResult.failed > 0 ? `，失败 ${importResult.failed} 道` : ''}`,
-      );
-      loadQuestions(selectedBank.id, { page: 1 });
-    } catch (error) {
-      alert(errorMessage(error, '导入失败'));
-    } finally {
-      setCsvImporting(false);
-    }
-  };
-
   const handleExportBank = async () => {
     if (!selectedBank) return;
     setExporting(true);
@@ -279,7 +303,22 @@ export const useQuestionPreview = () => {
 
   const handleSaveEditQuestion = async (data: Partial<CreateQuestionInput>) => {
     if (!editingQuestion || !selectedBank) return;
-    await editQuestion(editingQuestion.id, data);
+    const updated = await editQuestion(editingQuestion.id, data);
+    if (!updated) return;
+    if (data.type === 'fill' && data.sourceMeta?.fill_answers) {
+      try {
+        setFillGradingReport(
+          {
+            questionId: editingQuestion.id,
+            bankId: editingQuestion.bankId,
+            content: editingQuestion.content,
+          },
+          false,
+        );
+      } catch {
+        toast.error('题目已保存，核查标记未能清除');
+      }
+    }
     setEditQuestionDialogOpen(false);
     setEditingQuestion(null);
     loadQuestions(selectedBank.id, { page });
@@ -322,7 +361,6 @@ export const useQuestionPreview = () => {
     setEditQuestionDialogOpen,
     editingQuestion,
     exporting,
-    csvImporting,
     handleSelectAll,
     handleSelectOne,
     handleEnterBank,
@@ -340,7 +378,6 @@ export const useQuestionPreview = () => {
     handleOpenDeleteDialog,
     handleDeleteBank,
     handleExportBank,
-    handleCsvImport,
     handleSaveEditQuestion,
     clearSelection,
     loadQuestions,

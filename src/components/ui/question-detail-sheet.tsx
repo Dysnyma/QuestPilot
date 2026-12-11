@@ -2,6 +2,7 @@ import { Edit, Trash2 } from 'lucide-react';
 import type { Question, QuestionType } from '../../api';
 import CodeAwareText from '../CodeAwareText';
 import { cn } from '../../lib/utils';
+import { fillAnswerVariants } from '../../lib/fillBlank';
 import {
   Sheet,
   SheetContent,
@@ -21,6 +22,7 @@ const typeMap: Record<QuestionType, string> = {
   boolean: '判断题',
   fill: '填空题',
   short: '简答题',
+  coding: '编程题',
 };
 
 const typeVariants: Record<
@@ -32,6 +34,7 @@ const typeVariants: Record<
   boolean: 'orange',
   fill: 'purple',
   short: 'muted',
+  coding: 'muted',
 };
 
 type QuestionDetailSheetProps = {
@@ -112,9 +115,19 @@ export function QuestionDetailSheet({
                 <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-400">
                   答案
                 </p>
-                <p className="text-sm font-bold text-green-700 dark:text-green-300">
-                  {question.answer}
-                </p>
+                {question.type === 'fill' ? (
+                  <ul className="space-y-1 text-sm font-semibold text-green-700 dark:text-green-300">
+                    {fillAnswerVariants(question).map((variants, index) => (
+                      <li key={index} className="break-words">
+                        第 {index + 1} 空：{variants.join(' 或 ') || '待补'}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm font-bold text-green-700 dark:text-green-300">
+                    {question.answer}
+                  </p>
+                )}
               </div>
 
               {question.analysis && (

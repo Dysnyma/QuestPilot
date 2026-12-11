@@ -4,6 +4,14 @@ English | [简体中文](README.zh-CN.md)
 
 **QuestPilot** is a local-first, AI-powered desktop application for building, practising, and analysing question banks. All data stays on your machine — no cloud account required. Built with **Tauri 2 + React 18 + Rust + SQLite**.
 
+## Upstream and attribution
+
+This version is based on [Congmoow/QuestPilot](https://github.com/Congmoow/QuestPilot). The original project is copyright © 2026 WangZhongWu. See the original [study-only license](LICENSE) included in this repository.
+
+The original author granted permission to publish the modified source code and its documentation in [QuestPilot issue #17](https://github.com/Congmoow/QuestPilot/issues/17#issuecomment-7503919065).
+
+This version adds Chaoxing HTML import, question banks organised by subject and chapter, full-paper and per-question practice, timed mock exams, practice drafts, and detailed study statistics.
+
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![Rust](https://img.shields.io/badge/Rust-Backend-000000?logo=rust&logoColor=white)
@@ -160,7 +168,7 @@ npm run tauri:build
 
 ### Download Pre-built Installer
 
-Grab `QuestPilot_<version>_x64-setup.exe` from the [GitHub Releases](https://github.com/Congmoow/QuestPilot/releases) page.
+The original QuestPilot Windows installers are available from the [upstream releases page](https://github.com/Congmoow/QuestPilot/releases).
 
 ---
 

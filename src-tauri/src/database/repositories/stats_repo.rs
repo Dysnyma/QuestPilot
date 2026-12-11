@@ -21,7 +21,14 @@ impl StatsRepository {
             let today_questions = count_recent_questions_sql(conn, 1)?;
             let week_questions = count_recent_questions_sql(conn, 7)?;
             let type_distribution = get_type_distribution_sql(conn, None)?;
+            let completed_attempts = conn.query_row(
+                "SELECT COUNT(DISTINCT attempt_key) FROM practice_sessions
+                 WHERE status IN ('submitted', 'timed_out')",
+                [],
+                |row| row.get(0),
+            ).map_err(|error| error.to_string())?;
             Ok(DashboardStats {
+                completed_attempts,
                 total_questions,
                 today_questions,
                 week_questions,

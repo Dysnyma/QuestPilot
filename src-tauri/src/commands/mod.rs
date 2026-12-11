@@ -1,4 +1,7 @@
 pub mod ai_cmd;
+pub mod backup;
+pub mod chaoshi_cmd;
+pub mod grading_cmd;
 pub mod icon;
 pub mod csv;
 pub mod draft;
@@ -26,6 +29,9 @@ pub(super) fn main_window(window: &WebviewWindow) -> Result<WebviewWindow, crate
 }
 
 pub(super) fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(directory) = app.try_state::<crate::PortableDataDirectory>() {
+        return Ok(directory.0.clone());
+    }
     app.path()
         .app_data_dir()
         .map_err(|error| format!("获取应用数据目录失败: {error}"))
@@ -36,6 +42,9 @@ pub(super) fn database_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 pub(super) fn legacy_candidates(app: &AppHandle) -> Result<Vec<PathBuf>, String> {
+    if app.try_state::<crate::PortableDataDirectory>().is_some() {
+        return Ok(Vec::new());
+    }
     Ok(database::legacy_database_candidates(&database_path(app)?))
 }
 

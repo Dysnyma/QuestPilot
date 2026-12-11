@@ -2,6 +2,7 @@ import React, { useState, useEffect, type FormEvent } from 'react';
 import Dialog from './Dialog';
 import { ActionButton, AlertBanner, Field, TextareaInput, TextInput } from './ui';
 import type { CreateQuestionBankInput, QuestionBank } from '../api';
+import BankCategoryFields from './BankCategoryFields';
 
 /**
  * 题库表单对话框组件
@@ -22,7 +23,10 @@ type QuestionBankDialogProps = {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: CreateQuestionBankInput) => Promise<void>;
-  initialData?: Partial<Pick<QuestionBank, 'id' | 'name' | 'description'>> | null;
+  initialData?: Partial<
+    Pick<QuestionBank, 'id' | 'name' | 'description' | 'subject' | 'chapter'>
+  > | null;
+  banks?: QuestionBank[];
   loading?: boolean;
 };
 
@@ -36,9 +40,11 @@ export function QuestionBankDialog({
   onSubmit,
   initialData,
   loading = false,
+  banks = [],
 }: QuestionBankDialogProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState({ subject: '', chapter: '' });
   const [errors, setErrors] = useState<QuestionBankDialogErrors>({});
 
   const isEditMode = !!initialData?.id;
@@ -46,6 +52,7 @@ export function QuestionBankDialog({
   // 初始化表单数据
   useEffect(() => {
     if (open) {
+      setCategory({ subject: initialData?.subject ?? '', chapter: initialData?.chapter ?? '' });
       if (initialData) {
         setName(initialData.name || '');
         setDescription(initialData.description || '');
@@ -83,6 +90,8 @@ export function QuestionBankDialog({
     try {
       await onSubmit({
         name: name.trim(),
+        subject: category.subject.trim(),
+        chapter: category.subject.trim() ? category.chapter.trim() : '',
         description: description.trim() || undefined,
       });
       onClose();
@@ -104,6 +113,8 @@ export function QuestionBankDialog({
             error={errors.name}
           />
         </Field>
+
+        <BankCategoryFields banks={banks} value={category} onChange={setCategory} />
 
         <Field label="题库描述">
           <TextareaInput

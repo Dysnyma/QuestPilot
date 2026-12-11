@@ -45,3 +45,18 @@ pub fn question_bank_update(
 pub fn question_bank_delete(app: AppHandle, id: i64) -> Result<(), AppError> {
     QuestionBankService::new(open_store(&app)?).delete(id)
 }
+
+#[tauri::command]
+pub fn question_bank_get_subjects(app: AppHandle) -> Result<Vec<String>, AppError> {
+    Ok(database::QuestionBankRepository::new(open_store(&app)?).list_subjects()?)
+}
+
+#[tauri::command]
+pub fn question_bank_create_subject(app: AppHandle, name: String) -> Result<(), AppError> {
+    Ok(database::QuestionBankRepository::new(open_store(&app)?).create_subject(name)?)
+}
+
+#[tauri::command(rename_all = "camelCase")]
+pub fn question_bank_rename_subject(app: AppHandle, current_name: String, name: String) -> Result<(), AppError> {
+    Ok(database::QuestionBankRepository::new(open_store(&app)?).rename_subject(&current_name, name)?)
+}

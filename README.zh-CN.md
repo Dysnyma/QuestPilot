@@ -4,6 +4,14 @@
 
 **QuestPilot** 是一款 **本地优先、AI 驱动**的桌面题库管理与刷题应用。所有数据保存在本机，无需账号，无需云同步。基于 **Tauri 2 + React 18 + Rust + SQLite** 构建。
 
+## 原项目与署名
+
+本版本基于 [Congmoow/QuestPilot](https://github.com/Congmoow/QuestPilot) 开发。原项目版权所有 © 2026 WangZhongWu，原许可见仓库中的 [LICENSE](LICENSE)。
+
+原作者已书面同意公开修改版源码和相关文档，授权见 [QuestPilot Issue #17](https://github.com/Congmoow/QuestPilot/issues/17#issuecomment-7503919065)。
+
+本版本增加了学习通 HTML 导入、按科目和章节管理题库、整卷和单题练习、限时模拟机考、练习暂存及详细的学习统计。
+
 ![Tauri](https://img.shields.io/badge/Tauri-2.x-24C8DB?logo=tauri&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![Rust](https://img.shields.io/badge/Rust-Backend-000000?logo=rust&logoColor=white)
@@ -160,7 +168,7 @@ npm run tauri:build
 
 ### 下载预构建安装包
 
-从 [GitHub Releases](https://github.com/Congmoow/QuestPilot/releases) 下载 `QuestPilot_<version>_x64-setup.exe`。
+原版 QuestPilot 的 Windows 安装包可在 [原项目的 Releases 页面](https://github.com/Congmoow/QuestPilot/releases) 下载。
 
 ---
 

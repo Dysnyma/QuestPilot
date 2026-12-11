@@ -127,45 +127,57 @@ export function ToolbarCard({ children, className }: { children?: ReactNode; cla
   );
 }
 
-export function ActionButton({
-  children,
-  variant = 'primary',
-  size = 'md',
-  icon: Icon,
-  loading = false,
-  className,
-  type = 'button',
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   children?: ReactNode;
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
   icon?: IconComponent;
   loading?: boolean;
   className?: string;
-}) {
-  const sizes = {
-    sm: 'h-9 px-3 text-xs',
-    md: 'h-10 px-4 text-xs',
-    lg: 'h-11 px-5 text-sm',
-  };
+};
 
-  return (
-    <button
-      type={type}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70',
-        buttonVariants[variant] || buttonVariants.primary,
-        sizes[size] || sizes.md,
-        className,
-      )}
-      {...props}
-    >
-      {loading ? <Loader2 size={18} className="animate-spin" /> : Icon ? <Icon size={18} /> : null}
-      {children}
-    </button>
-  );
-}
+export const ActionButton = React.forwardRef<HTMLButtonElement, ActionButtonProps>(
+  function ActionButton(
+    {
+      children,
+      variant = 'primary',
+      size = 'md',
+      icon: Icon,
+      loading = false,
+      className,
+      type = 'button',
+      ...props
+    },
+    ref,
+  ) {
+    const sizes = {
+      sm: 'h-9 px-3 text-xs',
+      md: 'h-10 px-4 text-xs',
+      lg: 'h-11 px-5 text-sm',
+    };
+
+    return (
+      <button
+        ref={ref}
+        type={type}
+        className={cn(
+          'inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-all duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70',
+          buttonVariants[variant] || buttonVariants.primary,
+          sizes[size] || sizes.md,
+          className,
+        )}
+        {...props}
+      >
+        {loading ? (
+          <Loader2 size={18} className="animate-spin" />
+        ) : Icon ? (
+          <Icon size={18} />
+        ) : null}
+        {children}
+      </button>
+    );
+  },
+);
 
 export function IconButton({
   label,

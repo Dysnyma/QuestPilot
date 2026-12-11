@@ -103,60 +103,7 @@ impl WrongBookRepository {
         results: &[WrongBookPracticeResult],
         remove_threshold: i64,
     ) -> Result<(), String> {
-        self.store.with_transaction(|tx| {
-            // 1. 清理孤儿记录（Transaction: Deref<Target=Connection>，满足函数签名）
-            cleanup_orphans_sql(tx)?;
-
-            for result in results {
-                // 2. 跳过无效 id
-                if result.question_id <= 0 || result.bank_id <= 0 {
-                    continue;
-                }
-
-                if result.is_correct {
-                    // 3. 答对：correct_count + 1
-                    tx.execute(
-                        "UPDATE wrong_book SET correct_count = correct_count + 1 \
-                         WHERE question_id = ?1",
-                        params![result.question_id],
-                    )
-                    .map_err(|e| format!("更新错题正确次数失败: {e}"))?;
-
-                    // 4. 查询当前 correct_count
-                    let correct_count: Option<i64> = tx
-                        .query_row(
-                            "SELECT correct_count FROM wrong_book WHERE question_id = ?1",
-                            params![result.question_id],
-                            |row| row.get(0),
-                        )
-                        .optional()
-                        .map_err(|e| format!("读取错题正确次数失败: {e}"))?;
-
-                    // 5. 达到阈值则删除
-                    if matches!(correct_count, Some(v) if v >= remove_threshold) {
-                        tx.execute(
-                            "DELETE FROM wrong_book WHERE question_id = ?1",
-                            params![result.question_id],
-                        )
-                        .map_err(|e| format!("移除已掌握错题失败: {e}"))?;
-                    }
-                } else {
-                    // 6. 答错：INSERT 或累加 wrong_count
-                    tx.execute(
-                        "INSERT INTO wrong_book \
-                           (question_id, bank_id, wrong_count, correct_count, added_at, last_wrong_at) \
-                         VALUES (?1, ?2, 1, 0, datetime('now'), datetime('now')) \
-                         ON CONFLICT(question_id) DO UPDATE SET \
-                           bank_id       = excluded.bank_id, \
-                           wrong_count   = wrong_count + 1, \
-                           last_wrong_at = datetime('now')",
-                        params![result.question_id, result.bank_id],
-                    )
-                    .map_err(|e| format!("写入错题本失败: {e}"))?;
-                }
-            }
-            Ok(())
-        })
+        self.store.with_transaction(|tx| apply_practice_results(tx, results, remove_threshold))
     }
 
     /// 手动移除单道错题。
@@ -312,8 +259,10 @@ fn query_random_questions_sql(
     limit: Option<u32>,
 ) -> Result<Vec<Question>, String> {
     let safe_limit = i64::from(limit.unwrap_or(20).clamp(1, 1000));
-    let base = "SELECT q.id, q.bank_id, q.type, q.content, q.options, \
-                       q.answer, q.analysis, q.created_at, q.updated_at \
+    let base = "SELECT q.id, q.bank_id, q.type, q.content, q.code, q.options, \
+                       q.answer, q.analysis, q.sub_questions, q.points, q.source_qid, \
+                       q.source_meta, q.tags, q.grading_mode, q.rubric, \
+                       q.created_at, q.updated_at \
                 FROM wrong_book wb JOIN questions q ON wb.question_id = q.id";
     if let Some(bid) = bank_id.filter(|v| *v > 0) {
         let sql = format!("{base} WHERE wb.bank_id = ?1 ORDER BY RANDOM() LIMIT ?2");
@@ -343,8 +292,10 @@ fn wrong_book_select_sql(bank_id: Option<i64>) -> String {
     let mut sql = String::from(
         "SELECT wb.question_id, wb.bank_id, wb.wrong_count, wb.correct_count, \
                 wb.added_at, wb.last_wrong_at, \
-                q.id, q.bank_id, q.type, q.content, q.options, \
-                q.answer, q.analysis, q.created_at, q.updated_at \
+                q.id, q.bank_id, q.type, q.content, q.code, q.options, \
+                q.answer, q.analysis, q.sub_questions, q.points, q.source_qid, \
+                q.source_meta, q.tags, q.grading_mode, q.rubric, \
+                q.created_at, q.updated_at \
          FROM wrong_book wb JOIN questions q ON wb.question_id = q.id",
     );
     if matches!(bank_id, Some(v) if v > 0) {
@@ -357,8 +308,20 @@ fn wrong_book_select_sql(bank_id: Option<i64>) -> String {
 
 /// Row mapper：题目。
 fn map_question(row: &rusqlite::Row<'_>) -> rusqlite::Result<Question> {
-    let options_text: Option<String> = row.get(4)?;
+    let options_text: Option<String> = row.get(5)?;
     let options = options_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let sub_questions_text: Option<String> = row.get(8)?;
+    let sub_questions = sub_questions_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let source_meta_text: Option<String> = row.get(11)?;
+    let source_meta = source_meta_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let tags_text: Option<String> = row.get(12)?;
+    let tags = tags_text
         .as_deref()
         .and_then(|v| serde_json::from_str(v).ok());
     Ok(Question {
@@ -366,18 +329,38 @@ fn map_question(row: &rusqlite::Row<'_>) -> rusqlite::Result<Question> {
         bank_id: row.get(1)?,
         r#type: row.get(2)?,
         content: row.get(3)?,
+        code: row.get(4)?,
         options,
-        answer: row.get(5)?,
-        analysis: row.get(6)?,
-        created_at: row.get(7)?,
-        updated_at: row.get(8)?,
+        answer: row.get(6)?,
+        analysis: row.get(7)?,
+        sub_questions,
+        points: row.get(9)?,
+        source_qid: row.get(10)?,
+        source_meta,
+        tags,
+        grading_mode: row.get(13)?,
+        rubric: row.get(14)?,
+        created_at: row.get(15)?,
+        updated_at: row.get(16)?,
     })
 }
 
 /// Row mapper：错题本条目（含嵌套题目）。
 fn map_wrong_book_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<WrongBookItem> {
-    let options_text: Option<String> = row.get(10)?;
+    let options_text: Option<String> = row.get(11)?;
     let options = options_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let sub_questions_text: Option<String> = row.get(14)?;
+    let sub_questions = sub_questions_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let source_meta_text: Option<String> = row.get(17)?;
+    let source_meta = source_meta_text
+        .as_deref()
+        .and_then(|v| serde_json::from_str(v).ok());
+    let tags_text: Option<String> = row.get(18)?;
+    let tags = tags_text
         .as_deref()
         .and_then(|v| serde_json::from_str(v).ok());
     Ok(WrongBookItem {
@@ -392,11 +375,82 @@ fn map_wrong_book_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<WrongBookIte
             bank_id: row.get(7)?,
             r#type: row.get(8)?,
             content: row.get(9)?,
+            code: row.get(10)?,
             options,
-            answer: row.get(11)?,
-            analysis: row.get(12)?,
-            created_at: row.get(13)?,
-            updated_at: row.get(14)?,
+            answer: row.get(12)?,
+            analysis: row.get(13)?,
+            sub_questions,
+            points: row.get(15)?,
+            source_qid: row.get(16)?,
+            source_meta,
+            tags,
+            grading_mode: row.get(19)?,
+            rubric: row.get(20)?,
+            created_at: row.get(21)?,
+            updated_at: row.get(22)?,
         },
     })
+}
+
+pub(super) fn apply_practice_results(
+    tx: &rusqlite::Transaction<'_>,
+    results: &[WrongBookPracticeResult],
+    remove_threshold: i64,
+) -> Result<(), String> {
+    // 1. 清理孤儿记录（Transaction: Deref<Target=Connection>，满足函数签名）
+    cleanup_orphans_sql(tx)?;
+
+    for result in results {
+        // 2. 跳过无效 id
+        if !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM questions WHERE id = ?1 AND bank_id = ?2)",
+            params![result.question_id, result.bank_id],
+            |row| row.get::<_, bool>(0),
+        ).map_err(|error| error.to_string())? {
+            continue;
+        }
+
+        if result.is_correct {
+            // 3. 答对：correct_count + 1
+            tx.execute(
+                "UPDATE wrong_book SET correct_count = correct_count + 1 \
+                 WHERE question_id = ?1",
+                params![result.question_id],
+            )
+            .map_err(|e| format!("更新错题正确次数失败: {e}"))?;
+
+            // 4. 查询当前 correct_count
+            let correct_count: Option<i64> = tx
+                .query_row(
+                    "SELECT correct_count FROM wrong_book WHERE question_id = ?1",
+                    params![result.question_id],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| format!("读取错题正确次数失败: {e}"))?;
+
+            // 5. 达到阈值则删除
+            if matches!(correct_count, Some(v) if v >= remove_threshold) {
+                tx.execute(
+                    "DELETE FROM wrong_book WHERE question_id = ?1",
+                    params![result.question_id],
+                )
+                .map_err(|e| format!("移除已掌握错题失败: {e}"))?;
+            }
+        } else {
+            // 6. 答错：INSERT 或累加 wrong_count
+            tx.execute(
+                "INSERT INTO wrong_book \
+                   (question_id, bank_id, wrong_count, correct_count, added_at, last_wrong_at) \
+                 VALUES (?1, ?2, 1, 0, datetime('now'), datetime('now')) \
+                 ON CONFLICT(question_id) DO UPDATE SET \
+                   bank_id       = excluded.bank_id, \
+                   wrong_count   = wrong_count + 1, \
+                   last_wrong_at = datetime('now')",
+                params![result.question_id, result.bank_id],
+            )
+            .map_err(|e| format!("写入错题本失败: {e}"))?;
+        }
+    }
+    Ok(())
 }

@@ -41,6 +41,7 @@ fn csv_tools_exports_questions_to_csv() {
         bank_id: 2,
         r#type: "multiple".to_string(),
         content: "以下哪些是前端框架？".to_string(),
+        code: None,
         options: Some(json!([
             { "id": "A", "text": "React" },
             { "id": "B", "text": "Vue" },
@@ -48,6 +49,13 @@ fn csv_tools_exports_questions_to_csv() {
         ])),
         answer: "A|B".to_string(),
         analysis: Some("React 和 Vue 是前端框架".to_string()),
+        sub_questions: None,
+        points: None,
+        source_qid: None,
+        source_meta: None,
+        tags: None,
+        grading_mode: None,
+        rubric: None,
         created_at: "2026-05-24 00:00:00".to_string(),
         updated_at: "2026-05-24 00:00:00".to_string(),
     }])
