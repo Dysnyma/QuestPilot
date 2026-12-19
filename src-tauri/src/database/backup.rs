@@ -7,10 +7,10 @@ use super::{migrations::link_legacy_practice_records, schema::initialize_databas
 use super::backup_progress::{DraftPreview, PendingPracticeRestore, PracticeProgress};
 
 const APPLICATION_ID: i64 = 0x51504c54;
-const VERSION: i64 = 4;
+const VERSION: i64 = 5;
 const PENDING_PROGRESS_KEY: &str = "pending_backup_practice_restore";
 const TABLES: &[&str] = &[
-    "subjects", "question_banks", "questions", "practice_sessions", "practice_records",
+    "subjects", "question_images", "question_banks", "questions", "practice_sessions", "practice_records",
     "answer_attempts", "wrong_book", "fsrs_state",
 ];
 
@@ -84,7 +84,7 @@ pub fn preview_learning_backup(
     let tx = conn.transaction().map_err(|error| error.to_string())?;
     let version = read_backup_version(&tx)?;
     for table in TABLES {
-        if *table != "subjects" || version != 1 {
+        if (*table != "subjects" || version != 1) && (*table != "question_images" || version >= 5) {
             check_backup_table(&tx, table, *table == "practice_records" && version < 3)?;
         }
     }
@@ -165,6 +165,8 @@ fn attach_readonly(conn: &Connection, path: &Path) -> Result<(), String> {
 
 fn check_restore_target(conn: &Connection) -> Result<(), String> {
     for table in TABLES {
+        // Deleted questions can leave unused cached images behind.
+        if *table == "question_images" { continue; }
         if count(conn, "main", table)? != 0 {
             return Err("当前数据库已有学习数据，请在空白学习数据库中恢复。".into());
         }
@@ -210,7 +212,19 @@ fn copy_learning_data(
     }
 
     for table in TABLES {
-        if *table == "subjects" && source_version == 1 {
+        if (*table == "subjects" && source_version == 1) || (*table == "question_images" && source_version < 5) {
+            continue;
+        }
+        if *table == "question_images" && !require_empty {
+            // Old installations can request a backup before the first schema upgrade.
+            let has_media: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM source.sqlite_master WHERE type='table' AND name='question_images')",
+                [], |row| row.get(0),
+            ).map_err(|e| e.to_string())?;
+            if has_media {
+                check_backup_table(&tx, table, false)?;
+                super::images::copy_referenced(&tx)?;
+            }
             continue;
         }
         let legacy_summary = *table == "practice_records" && source_version < 3;
@@ -222,8 +236,9 @@ fn copy_learning_data(
             .collect::<Result<Vec<_>, _>>().map_err(|error| error.to_string())?;
         let columns = names.iter().map(|name| format!("\"{}\"", name.replace('"', "\"\"")))
             .collect::<Vec<_>>().join(", ");
+        let duplicates = if *table == "question_images" { " OR IGNORE" } else { "" };
         tx.execute(
-            &format!("INSERT INTO main.{table} ({columns}) SELECT {columns} FROM source.{table}"),
+            &format!("INSERT{duplicates} INTO main.{table} ({columns}) SELECT {columns} FROM source.{table}"),
             [],
         ).map_err(|error| format!("复制学习数据失败（{table}）: {error}"))?;
         // Preserve retired IDs as historical snapshots can still reference them.

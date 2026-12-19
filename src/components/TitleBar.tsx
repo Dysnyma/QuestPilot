@@ -2,6 +2,7 @@ import { useState, useEffect, type FC } from 'react';
 import { Minus, Square, X, Copy } from 'lucide-react';
 import { getPublicAssetPath } from '../lib/assets';
 import { windowControls } from '../lib/desktopRuntime';
+import { flushPracticeDraft } from '../features/practice/practiceDraft';
 
 const BRAND_FONT_FAMILY = 'QuestPilotBrand';
 let brandFontLoading: Promise<void> | null = null;
@@ -94,6 +95,7 @@ const TitleBar: FC = () => {
 
   const handleClose = async () => {
     try {
+      flushPracticeDraft();
       await windowControls.close();
     } catch (error) {
       console.warn('关闭窗口失败:', error);

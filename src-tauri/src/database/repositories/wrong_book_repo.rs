@@ -106,6 +106,21 @@ impl WrongBookRepository {
         self.store.with_transaction(|tx| apply_practice_results(tx, results, remove_threshold))
     }
 
+    pub fn remove_filtered(&self, ids: &[i64]) -> Result<(), String> {
+        let json = serde_json::to_string(ids).map_err(|e| e.to_string())?;
+        self.store.with_transaction(|tx| {
+            let removed = tx.execute(
+                "DELETE FROM wrong_book WHERE question_id IN (SELECT value FROM json_each(?1))",
+                params![json],
+            ).map_err(|e| format!("移除筛选错题失败: {e}"))?;
+            tx.execute(
+                "INSERT INTO operation_logs (action, detail, created_at) VALUES (?1, ?2, datetime('now'))",
+                params!["移除错题", format!("从错题本移除筛选的 {removed} 道题")],
+            ).map_err(|e| format!("写入操作日志失败: {e}"))?;
+            Ok(())
+        })
+    }
+
     /// 手动移除单道错题。
     pub fn remove_item(&self, question_id: i64) -> Result<(), String> {
         self.store.with_connection(|conn| {

@@ -6,9 +6,11 @@ use rusqlite::{params, Connection};
 
 pub mod analytics;
 pub mod backup;
+pub mod images;
 pub mod backup_progress;
 pub mod learning_report;
 pub mod today_review;
+pub mod marked_questions;
 mod legacy;
 mod migrations;
 mod schema;

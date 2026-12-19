@@ -79,6 +79,11 @@ export function QuestionDetailSheet({
                 </p>
                 <div className="text-sm font-semibold leading-8 text-gray-900 dark:text-gray-100">
                   <CodeAwareText text={question.content} />
+                  {question.code && (
+                    <pre className="mt-2 overflow-x-auto rounded-lg bg-gray-100 p-3 text-sm font-normal dark:bg-gray-800">
+                      <code>{question.code}</code>
+                    </pre>
+                  )}
                 </div>
               </div>
 
@@ -123,6 +128,8 @@ export function QuestionDetailSheet({
                       </li>
                     ))}
                   </ul>
+                ) : question.type === 'coding' || question.type === 'short' ? (
+                  <CodeAwareText text={question.answer || '待补'} />
                 ) : (
                   <p className="text-sm font-bold text-green-700 dark:text-green-300">
                     {question.answer}

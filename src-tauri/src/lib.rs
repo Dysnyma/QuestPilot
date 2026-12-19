@@ -123,6 +123,7 @@ pub fn run() {
             commands::stats::stats_preview_learning_report,
             commands::stats::stats_export_learning_report,
             stats_get_today_review,
+            commands::stats::stats_get_marked_questions,
             stats_get_operation_logs,
             stats_get_type_distribution,
             settings_get_theme,
@@ -174,15 +175,18 @@ pub fn run() {
             wrong_book_get_random_questions,
             wrong_book_update_from_practice,
             wrong_book_remove_item,
+            commands::wrong_book::wrong_book_remove_filtered,
             wrong_book_clear,
             csv_download_template,
             csv_select_file,
             csv_parse_file,
             csv_import,
             csv_export,
+            commands::toml::json_select_file,
             toml_select_file,
             toml_parse_file,
             read_text_file,
+            commands::question_image_get,
             get_file_icon
         ])
         .run(context)

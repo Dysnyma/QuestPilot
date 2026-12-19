@@ -1,4 +1,5 @@
-﻿import React from 'react';
+﻿import { QuestionImageField } from '../components/QuestionImageField';
+import React from 'react';
 import { Save, Send, ArrowLeft } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '../lib/utils';
@@ -11,7 +12,6 @@ import {
   SelectInput,
   StatusBadge,
   SurfaceCard,
-  TextareaInput,
   ToolbarCard,
 } from '../components/ui';
 import CheckSidebar from '../features/questions/components/CheckSidebar';
@@ -51,7 +51,7 @@ const ManualEntry = () => {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title="手动录入"
-        subtitle="创建新题目到题库中"
+        subtitle="可在题干、选项、简答题答案或解析里粘贴截图，也可以点插图按钮选取本地图片。"
         actions={
           <ActionButton variant="secondary" icon={ArrowLeft} onClick={handleBack}>
             返回题库
@@ -140,10 +140,10 @@ const ManualEntry = () => {
               }
             >
               <div className="relative">
-                <TextareaInput
+                <QuestionImageField
                   rows={5}
                   value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                  onChange={(content) => setFormData((prev) => ({ ...prev, content }))}
                   className="min-h-[150px] pr-28"
                   placeholder="在此输入题干内容..."
                 />
@@ -220,10 +220,10 @@ const ManualEntry = () => {
 
             {activeTab === 'short' && (
               <Field label="参考答案" hint="简答题答案可选，可在这里写入参考要点">
-                <TextareaInput
+                <QuestionImageField
                   rows={4}
                   value={formData.answer}
-                  onChange={(e) => setFormData({ ...formData, answer: e.target.value })}
+                  onChange={(answer) => setFormData((prev) => ({ ...prev, answer }))}
                   className="min-h-[120px]"
                   placeholder="输入参考答案（可选）..."
                 />
@@ -231,10 +231,10 @@ const ManualEntry = () => {
             )}
 
             <Field label="解析说明" hint="可补充解题思路、易错点或知识点说明">
-              <TextareaInput
+              <QuestionImageField
                 rows={4}
                 value={formData.analysis}
-                onChange={(e) => setFormData({ ...formData, analysis: e.target.value })}
+                onChange={(analysis) => setFormData((prev) => ({ ...prev, analysis }))}
                 className="min-h-[120px]"
                 placeholder="输入答案解析..."
               />

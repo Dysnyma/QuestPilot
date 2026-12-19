@@ -50,6 +50,18 @@ pub async fn stats_get_today_review(
 }
 
 #[tauri::command]
+pub async fn stats_get_marked_questions(
+    app: AppHandle,
+    drafts: Vec<(String, i64)>,
+) -> Result<Vec<database::marked_questions::MarkedQuestion>, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(database::marked_questions::read(&open_store(&app)?, &drafts)?)
+    })
+    .await
+    .map_err(|error| AppError::Database(error.to_string()))?
+}
+
+#[tauri::command]
 pub async fn stats_get_practice_analytics(
     app: AppHandle,
     filter: database::analytics::AnalyticsFilter,

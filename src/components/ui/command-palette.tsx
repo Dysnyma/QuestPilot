@@ -4,6 +4,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart2,
+  Bookmark,
   BookOpen,
   Brain,
   FileText,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { path: '/question-preview', label: '题库管理', description: '浏览和管理题目', icon: BookOpen },
   { path: '/practice', label: '练习与机考', description: '开始随机刷题练习', icon: Brain },
   { path: '/wrong-book', label: '错题本', description: '复习做错的题目', icon: FileText },
+  { path: '/marked', label: '标记本', description: '按科目查看标记待回看的题目', icon: Bookmark },
   { path: '/import', label: '题目导入', description: '学习通、CSV、AI、JSON 和 TOML', icon: Wand2 },
   { path: '/import/manual', label: '手动录入', description: '手动添加单道题目', icon: Upload },
   { path: '/ai-chat', label: 'AI 问答', description: '与 AI 进行题目问答', icon: MessageSquare },

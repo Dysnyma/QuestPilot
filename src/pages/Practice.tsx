@@ -38,6 +38,8 @@ const Practice = () => {
     reviewIds?: number[];
     reviewSubject?: string;
     fromTodayReview?: boolean;
+    returnToMarks?: boolean;
+    wrongQuestionIds?: number[];
     wrongBankId?: number | null;
     wrongLimit?: number;
     resumeAttemptKey?: string;
@@ -77,7 +79,14 @@ const Practice = () => {
     const limit = practiceRequest.wrongLimit;
     if (!limit || !Number.isSafeInteger(limit) || limit < 1) return;
     loadedRequest.current = location.key;
-    void startPractice(practiceRequest.wrongBankId ?? null, 'wrong', limit);
+    void startPractice(
+      practiceRequest.wrongBankId ?? null,
+      'wrong',
+      limit,
+      practiceRequest.wrongQuestionIds
+        ? { wrongQuestionIds: practiceRequest.wrongQuestionIds }
+        : undefined,
+    );
   }, [
     practiceRequest,
     state.practicing,
@@ -204,6 +213,15 @@ const Practice = () => {
             actions={
               <>
                 {returnToReviewSuggestions}
+                {(practiceRequest?.returnToMarks || practiceRequest?.wrongQuestionIds) &&
+                  !state.pendingAttempt && (
+                    <Link
+                      to={practiceRequest.returnToMarks ? '/marked' : '/wrong-book'}
+                      className="inline-flex items-center rounded-xl px-3 text-sm font-semibold text-primary"
+                    >
+                      {practiceRequest.returnToMarks ? '返回标记本' : '返回错题本'}
+                    </Link>
+                  )}
                 {practiceRequest?.fromTodayReview && !state.pendingAttempt && (
                   <Link
                     to="/dashboard"

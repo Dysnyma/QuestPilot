@@ -1,3 +1,4 @@
+import { QuestionImageField } from './QuestionImageField';
 import React, { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -278,9 +279,9 @@ const QuestionEditDialog = ({
               </button>
             )}
           </div>
-          <textarea
+          <QuestionImageField
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={setContent}
             rows={4}
             placeholder={
               type === 'fill'
@@ -321,10 +322,9 @@ const QuestionEditDialog = ({
                     />
                   )}
                   <span className="w-6 text-sm font-medium text-gray-500">{opt.id}.</span>
-                  <input
-                    type="text"
+                  <QuestionImageField
                     value={opt.text}
-                    onChange={(e) => updateOptionText(index, e.target.value)}
+                    onChange={(text) => updateOptionText(index, text)}
                     placeholder={`选项 ${opt.id}`}
                     className="flex-1 px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none"
                   />
@@ -404,9 +404,9 @@ const QuestionEditDialog = ({
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               参考答案 <span className="text-danger">*</span>
             </label>
-            <textarea
+            <QuestionImageField
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onChange={setAnswer}
               rows={3}
               placeholder="请输入参考答案"
               className={cn(
@@ -423,9 +423,9 @@ const QuestionEditDialog = ({
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
             解析（可选）
           </label>
-          <textarea
+          <QuestionImageField
             value={analysis}
-            onChange={(e) => setAnalysis(e.target.value)}
+            onChange={setAnalysis}
             rows={3}
             placeholder="请输入题目解析"
             className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none resize-none"

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import api, { getReviewQuestions } from '../../../api';
 import type { PaginatedResult, PracticeAttemptInput, PracticeAttemptStatus } from '../../../api';
@@ -23,13 +23,16 @@ import type {
 
 import {
   forgetPracticeQuestion,
+  flushPracticeDraft,
   getResumeQuestion,
   newClock,
   PENDING_ATTEMPT_KEY,
   readPendingPracticeAttempt,
   readPracticeDrafts,
+  schedulePracticeDraft,
   writePracticeDrafts,
   type PracticeDraft,
+  type PracticeDraftState,
   type PracticeScope,
   PRACTICE_QUESTION_TYPES,
   readAnswerModePreference,
@@ -129,27 +132,39 @@ export const usePractice = () => {
     try {
       const loadQuestions = async (id: number | null) => {
         if (mode !== 'wrong') return loadBank(id!);
-        if (limit) return api.wrongBook.getRandomQuestions(id, limit);
+        if (limit && !scope?.wrongQuestionIds) return api.wrongBook.getRandomQuestions(id, limit);
         const entries = await loadPages((page) =>
           api.wrongBook.getItems(id, { page, pageSize: 1000 }),
         );
-        return entries.map((entry) => entry.question);
+        const selected = scope?.wrongQuestionIds && new Set(scope.wrongQuestionIds);
+        const matches = selected
+          ? entries.filter((entry) => selected.has(entry.questionId))
+          : entries;
+        return matches.map((entry) => entry.question);
       };
       const loaded = mergedBanks
         ? (await Promise.all(mergedBanks.map(loadQuestions))).flat()
         : await loadQuestions(bankId);
       if (!loaded.length)
-        throw new Error(mode === 'wrong' ? '所选题库暂无错题' : '所选题库暂无题目');
+        throw new Error(
+          scope?.wrongQuestionIds
+            ? '筛选范围内已没有错题，请返回错题本重新选择。'
+            : mode === 'wrong'
+              ? '所选题库暂无错题'
+              : '所选题库暂无题目',
+        );
       const types = scope?.questionTypes;
       const data = types ? loaded.filter((question) => types.includes(question.type)) : loaded;
       if (!data.length) throw new Error('所选题库没有符合题型筛选的题目，请调整题型。');
       const shuffled = mode === 'random' || (mode === 'wrong' && !!limit);
       const records = shuffled
-        ? shuffleArray(data).map((question) =>
-            (question.type === 'single' || question.type === 'multiple') && question.options
-              ? shuffleQuestionOptions(question)
-              : question,
-          )
+        ? shuffleArray(data)
+            .slice(0, mode === 'wrong' ? limit : undefined)
+            .map((question) =>
+              (question.type === 'single' || question.type === 'multiple') && question.options
+                ? shuffleQuestionOptions(question)
+                : question,
+            )
         : data.sort((a, b) => a.id - b.id);
       if (mergedBanks) {
         records.sort((a, b) => {
@@ -196,7 +211,13 @@ export const usePractice = () => {
           ? (await Promise.all(selected.map(api.question.getById))).filter(
               (question): question is PracticeQuestion => question !== null,
             )
-          : await getReviewQuestions(subject, selected);
+          : (
+              await Promise.all(
+                Array.from({ length: Math.ceil(selected.length / 100) }, (_, i) =>
+                  getReviewQuestions(subject, selected.slice(i * 100, (i + 1) * 100)),
+                ),
+              )
+            ).flat();
       if (subject !== undefined && records.length !== selected.length) {
         throw new Error('所选题目已移动或删除，请返回学习统计重新预览复习建议。');
       }
@@ -329,13 +350,33 @@ export const usePractice = () => {
     ],
   );
 
-  useEffect(() => {
-    try {
-      writePracticeDrafts({ active: activeDraft, parked: parkedDrafts });
-    } catch (error) {
-      console.error('保存练习进度失败:', error);
-    }
+  const lastDraftState = useRef<PracticeDraftState>();
+  useLayoutEffect(() => {
+    const next = { active: activeDraft, parked: parkedDrafts };
+    const previous = lastDraftState.current;
+    lastDraftState.current = next;
+    schedulePracticeDraft(next);
+    if (
+      activeDraft &&
+      previous?.active?.clock.attemptKey === activeDraft.clock.attemptKey &&
+      previous.parked === parkedDrafts
+    )
+      return;
+    flushPracticeDraft();
   }, [activeDraft, parkedDrafts]);
+
+  useLayoutEffect(() => {
+    const flushWhenHidden = () => {
+      if (document.visibilityState === 'hidden') flushPracticeDraft();
+    };
+    window.addEventListener('pagehide', flushPracticeDraft);
+    document.addEventListener('visibilitychange', flushWhenHidden);
+    return () => {
+      window.removeEventListener('pagehide', flushPracticeDraft);
+      document.removeEventListener('visibilitychange', flushWhenHidden);
+      flushPracticeDraft();
+    };
+  }, []);
 
   const pausePractice = () => {
     if (!activeDraft || activeDraft.config || pendingAttempt) return;
@@ -460,21 +501,22 @@ export const usePractice = () => {
     setCheckedIds((ids) => (ids.includes(questionId) ? ids : [...ids, questionId]));
   }, []);
 
-  const checkAnswer = (questionId: number) => {
-    const answer = userAnswers[questionId];
-    if (
-      answersLocked ||
-      examConfig ||
-      answerMode === 'paper' ||
-      checkedIds.includes(questionId) ||
-      !hasExamAnswer(answer)
-    ) {
-      return false;
-    }
-    markChecked(questionId);
-    const question = questions.find(({ id }) => id === questionId);
-    return !!question && !needsExamReview(question) && objectiveCorrect(question, answer);
-  };
+  const checkAnswer = useCallback(
+    (question: PracticeQuestion, answer: PracticeAnswerValue | undefined) => {
+      if (
+        answersLocked ||
+        examConfig ||
+        answerMode === 'paper' ||
+        checkedIds.includes(question.id) ||
+        !hasExamAnswer(answer)
+      ) {
+        return false;
+      }
+      markChecked(question.id);
+      return !needsExamReview(question) && objectiveCorrect(question, answer);
+    },
+    [answerMode, answersLocked, checkedIds, examConfig, markChecked],
+  );
 
   const handleAnswer = useCallback(
     (questionId: number, answer: string) => {
@@ -726,15 +768,17 @@ export const usePractice = () => {
     practiceScope,
     repeatPractice: () => startPractice(selectedBankId, studyMode, wrongLimit, practiceScope),
     startReview,
-    reviewIds: questions
-      .filter(
-        (question) =>
-          flagged.includes(question.id) ||
-          (!needsExamReview(question) &&
-            (!hasExamAnswer(userAnswers[question.id]) ||
-              !objectiveCorrect(question, userAnswers[question.id]))),
-      )
-      .map((question) => question.id),
+    reviewIds: practiceResult
+      ? questions
+          .filter(
+            (question) =>
+              flagged.includes(question.id) ||
+              (!needsExamReview(question) &&
+                (!hasExamAnswer(userAnswers[question.id]) ||
+                  !objectiveCorrect(question, userAnswers[question.id]))),
+          )
+          .map((question) => question.id)
+      : [],
     startExam,
     examConfig,
     examSeconds,

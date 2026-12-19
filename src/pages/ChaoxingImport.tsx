@@ -29,7 +29,7 @@ const ChaoxingImport = () => {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         title="学习通导入"
-        subtitle="导入 SingleFile 插件保存的作业页面（.htm / .html），自动解析题目与公式"
+        subtitle="支持内嵌图片和同目录配图。请保留网页配套的图片文件夹，或用 SingleFile 保存完整页面。"
       />
 
       {errorMessage && status !== 'error' && (

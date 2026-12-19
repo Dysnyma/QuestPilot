@@ -1,3 +1,5 @@
+import type { CreateQuestionInput } from '../../api/types';
+import CodeAwareText from '../CodeAwareText';
 import React, {
   useRef,
   useCallback,
@@ -74,7 +76,7 @@ export function ParsedQuestionItem({
   onRemove,
   removeIcon: RemoveIcon,
 }: {
-  question: { content: string; answer: string };
+  question: Pick<CreateQuestionInput, 'content' | 'answer' | 'options' | 'analysis'>;
   index: number;
   typeLabel: ReactNode;
   onRemove?: () => void;
@@ -90,10 +92,34 @@ export function ParsedQuestionItem({
             </span>
             <span className="text-xs font-semibold text-gray-400">#{index + 1}</span>
           </div>
-          <p className="line-clamp-2 text-sm font-semibold leading-6 text-gray-900 dark:text-white">
-            {question.content}
-          </p>
-          <p className="mt-2 text-xs font-semibold text-success">答案：{question.answer}</p>
+          <div className="text-sm font-semibold leading-6 text-gray-900 dark:text-white">
+            {question.content.includes('![') ? (
+              <CodeAwareText text={question.content} />
+            ) : (
+              <p className="line-clamp-2">{question.content}</p>
+            )}
+          </div>
+          {question.options
+            ?.filter((o) => o.text.includes('!['))
+            .map((o) => (
+              <div key={o.id} className="mt-2 flex gap-2 text-sm">
+                {o.id}. <CodeAwareText text={o.text} />
+              </div>
+            ))}
+          <div className="mt-2 text-xs font-semibold text-success">
+            答案：
+            {question.answer.includes('![') ? (
+              <CodeAwareText text={question.answer} />
+            ) : (
+              question.answer
+            )}
+          </div>
+          {question.analysis?.includes('![') && (
+            <div className="mt-2 text-sm">
+              解析：
+              <CodeAwareText text={question.analysis} />
+            </div>
+          )}
         </div>
         {onRemove && (
           <button

@@ -50,7 +50,11 @@ impl ExportService {
         }
 
         let questions = self.store.with_connection(|conn| {
-            query_questions(conn, bank_id, "", None, 0, total.min(100_000) as u32)
+            let mut questions = query_questions(conn, bank_id, "", None, 0, total.min(100_000) as u32)?;
+            for question in &mut questions {
+                crate::database::images::embed_for_export(conn, question)?;
+            }
+            Ok(questions)
         })?;
 
         Ok((bank_name, questions))

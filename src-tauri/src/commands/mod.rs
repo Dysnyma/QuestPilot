@@ -41,6 +41,13 @@ pub(super) fn database_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app_data_dir(app)?.join(database::DATABASE_FILE_NAME))
 }
 
+#[tauri::command]
+pub async fn question_image_get(app: AppHandle, digest: String) -> Result<String, String> {
+    let conn = rusqlite::Connection::open_with_flags(database_path(&app)?, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| e.to_string())?;
+    database::images::load(&conn, &digest)
+}
+
 pub(super) fn legacy_candidates(app: &AppHandle) -> Result<Vec<PathBuf>, String> {
     if app.try_state::<crate::PortableDataDirectory>().is_some() {
         return Ok(Vec::new());

@@ -1,8 +1,9 @@
+import { QuestionImageField } from '../../../components/QuestionImageField';
 import { Plus, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '../../../lib/utils';
 import type { QuestionOption, QuestionType } from '../../../api';
-import { ActionButton, Field, IconButton, TextInput } from '../../../components/ui';
+import { ActionButton, Field, IconButton } from '../../../components/ui';
 
 type OptionListProps = {
   options: QuestionOption[];
@@ -53,9 +54,9 @@ const OptionList = ({
             <div className="flex size-9 items-center justify-center rounded-xl bg-white text-sm font-bold text-primary shadow-sm dark:bg-gray-800">
               {option.id}
             </div>
-            <TextInput
+            <QuestionImageField
               value={option.text}
-              onChange={(e) => onUpdateOption(index, e.target.value)}
+              onChange={(text) => onUpdateOption(index, text)}
               placeholder={`选项 ${option.id}`}
             />
             <button

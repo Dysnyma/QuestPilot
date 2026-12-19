@@ -1,8 +1,8 @@
 # QuestPilot
 
-English | [简体中文](README.zh-CN.md)
+[中文使用说明](README.zh-CN.md) · [题目导入指南](docs/题目导入.md) · [English](#import-questions)
 
-**QuestPilot** is a local-first, AI-powered desktop application for building, practising, and analysing question banks. All data stays on your machine — no cloud account required. Built with **Tauri 2 + React 18 + Rust + SQLite**.
+**QuestPilot** is a local-first, AI-powered desktop application for building, practising, and analysing question banks. Question banks and study history are stored locally. AI features send the submitted content to your configured provider. Built with **Tauri 2 + React 18 + Rust + SQLite**.
 
 ## Upstream and attribution
 
@@ -21,13 +21,57 @@ This version adds Chaoxing HTML import, question banks organised by subject and 
 
 ---
 
+## 第一次导入题目
+
+**已有同学发来的 CSV？** 打开「题库管理」→「新建题库」，然后进「题目导入」→「CSV」，选好目标题库，选择文件并点击「解析文件」。核对有效题数后，点击「导入 … 道题目」。
+
+**想先试一道题？** 新建一个测试题库，打开「题目导入」→「AI / JSON / TOML」→「JSON 批量导入」，复制下面的内容，点「解析 JSON」。在右侧选择目标题库，点「导入到题库」。全程无需 API Key。
+
+```json
+[
+  {
+    "题型": "单选题",
+    "题目": "下列哪个数是偶数？",
+    "选项": ["3", "4", "5", "7"],
+    "答案": "B",
+    "解析": "4 能被 2 整除。"
+  }
+]
+```
+
+导入后，去「题库管理」打开题库检查题目，再到「练习与机考」选择该题库开始练习。
+
+| 手里的资料 | 在「题目导入」里选什么 | 示例与说明 |
+| --- | --- | --- |
+| 学习通作业网页 | 学习通，必选作答页，可附批改页。填写名称后直接新建题库 | [保存网页、后补答案](docs/题目导入.md#学习通作业) |
+| Excel、WPS 表格 | CSV，按模板排好 10 列，另存为 CSV UTF-8 | [CSV 模板](docs/导入模板/示例.csv) |
+| 结构化题目、AI 生成的题目 | AI / JSON / TOML，选择文件或粘贴内容 | [JSON 六种题型](docs/导入模板/示例.json) · [TOML 五种题型](docs/导入模板/示例.toml) |
+| 含图片的题目 | 用「选择文件」导入题库，保留旁边的 `images` 文件夹 | [带图示例](docs/带图题库示例/) · [操作说明](docs/带图题库示例/使用说明.md) |
+| 少量题目、截图 | 手动录入，选题库和题型，在相应位置粘贴截图，点「立即提交」 | [插图与常见问题](docs/题目导入.md#带图题目) |
+
+**[完整导入指南](docs/题目导入.md)** · [多选和多空怎么写](docs/题目导入.md#题型与答案) · [导入失败怎么办](docs/题目导入.md#排查问题)
+
+本仓库提供修改版源码和演示题。需要使用桌面版才能读写本地题库。[从源码运行桌面版](README.zh-CN.md#快速开始)
+
+## Import questions
+
+Run the desktop app from this repository with `npm install` and `npm run tauri:dev` after setting up the [build prerequisites](#prerequisites). The browser preview has no local database access.
+
+1. In **题库管理**, create a bank with **新建题库**. For a Chaoxing assignment, skip this step and use **题目导入 → 学习通** to create a bank directly from the saved work page and optional graded page.
+2. Under **题目导入 → AI / JSON / TOML → JSON 批量导入**, choose the [sample JSON](docs/导入模板/示例.json) with **选择文件**, or paste its contents and press **解析 JSON**. No API key is needed.
+3. Check the preview, choose the destination bank and click **导入到题库**. Open **练习与机考** to practise.
+
+[CSV template](docs/导入模板/示例.csv) · [TOML template](docs/导入模板/示例.toml) · [Image example](docs/带图题库示例/) · [Full guide in Chinese](docs/题目导入.md)
+
+For local images, keep the `images` folder next to the file and import by file. Use `![diagram](images/diagram.png)` in the question, an option, the explanation or a written reference answer. Only the optional AI parser sends the supplied text to a configured AI provider during import.
+
 ## Features
 
 | Category | Highlights |
 |---|---|
 | **Question banks** | Create / edit / delete banks; per-bank question management with pagination, keyword search, and type filter |
-| **Question types** | Single-choice, multiple-choice, true/false, fill-in-the-blank (`__` markers), and short answer |
-| **Import** | CSV template import, JSON / TOML batch import with drag-and-drop TOML files (Chinese & English field names), AI parsing import |
+| **Question types** | Single-choice, multiple-choice, true/false, fill-in-the-blank, short answer and coding (JSON) |
+| **Import** | Chaoxing HTML, CSV, JSON, TOML, manual entry, local images and optional AI parsing |
 | **Export** | CSV export with UTF-8 BOM for Excel compatibility |
 | **Practice** | Random question draws, immediate scoring with explanations, practice history & accuracy trends |
 | **Wrong-question notebook** | Auto-records wrong answers; configurable correct-answer threshold for auto-removal; random wrong-question practice |
@@ -168,7 +212,7 @@ npm run tauri:build
 
 ### Download Pre-built Installer
 
-The original QuestPilot Windows installers are available from the [upstream releases page](https://github.com/Congmoow/QuestPilot/releases).
+The [upstream installers](https://github.com/Congmoow/QuestPilot/releases) are for the original edition. Build this repository to use the features described here.
 
 ---
 
@@ -204,7 +248,7 @@ All data is stored locally under `%APPDATA%\com.questpilot.desktop\questpilot.db
 ## Testing
 
 ```bash
-# Rust integration tests (31 tests covering all repository + migration paths)
+# Rust integration tests
 npm run test:rust          # runs: cargo test --manifest-path src-tauri/Cargo.toml
 
 # Frontend unit + API contract tests

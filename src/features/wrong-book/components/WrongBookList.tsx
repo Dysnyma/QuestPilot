@@ -1,206 +1,198 @@
+import { imageSummary } from '../../../lib/questionImages';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Loader2, Play, Trash2 } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
-import CodeAwareText from '../../../components/CodeAwareText';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import {
   ActionButton,
   AlertBanner,
   EmptyState,
-  Field,
   IconButton,
   PageHeader,
   Pagination,
-  SelectInput,
+  QuestionDetailSheet,
   SurfaceCard,
   TextInput,
-  ToolbarCard,
   TypeBadge,
 } from '../../../components/ui';
+import type { Question } from '../../../api';
+import NotebookFilters from '../../notebooks/NotebookFilters';
+import { localTime } from '../../practice/analytics';
 import type { WrongBookState } from '../hooks/useWrongBook';
 import { TYPE_LABELS } from '../utils/labels';
 import CuotiIcon from './CuotiIcon';
 
-type WrongBookListProps = Pick<
-  WrongBookState,
-  | 'banks'
-  | 'selectedBankId'
-  | 'setSelectedBankId'
-  | 'practiceCount'
-  | 'setPracticeCount'
-  | 'items'
-  | 'total'
-  | 'totalPages'
-  | 'page'
-  | 'loading'
-  | 'loadError'
-  | 'removingId'
-  | 'clearDialogOpen'
-  | 'setClearDialogOpen'
-  | 'currentBankName'
-  | 'loadItems'
-  | 'startPractice'
-  | 'handleRemoveItem'
-  | 'handleClear'
->;
-
-const WrongBookList = ({
-  banks,
-  selectedBankId,
-  setSelectedBankId,
-  practiceCount,
-  setPracticeCount,
-  items,
-  total,
-  totalPages,
-  page,
+export default function WrongBookList({
+  list,
   loading,
   loadError,
-  removingId,
-  clearDialogOpen,
-  setClearDialogOpen,
-  currentBankName,
-  loadItems,
+  practiceCount,
+  setPracticeCount,
+  count,
+  canStart,
+  busy,
+  exam,
   startPractice,
-  handleRemoveItem,
-  handleClear,
-}: WrongBookListProps) => (
-  <div className="space-y-6">
-    <PageHeader title="错题本" subtitle="记录每次练习做错的题目，并支持随机练错题" />
-
-    <ToolbarCard>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_180px_auto] lg:items-end">
-        <Field label="题库筛选">
-          <SelectInput
-            value={selectedBankId || ''}
-            onChange={(e) => setSelectedBankId(e.target.value ? Number(e.target.value) : null)}
-          >
-            <option value="">全部题库</option>
-            {banks.map((bank) => (
-              <option key={bank.id} value={bank.id}>
-                {bank.name}
-              </option>
-            ))}
-          </SelectInput>
-        </Field>
-
-        <Field label="练习题数">
-          <TextInput
-            type="number"
-            min={1}
-            max={200}
-            value={practiceCount}
-            onChange={(e) => setPracticeCount(Number(e.target.value))}
+  clearIds,
+  setClearIds,
+  removal,
+}: WrongBookState) {
+  const top = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<Question | null>(null);
+  return (
+    <div ref={top} className="mx-auto max-w-6xl space-y-5 text-slate-900 dark:text-slate-100">
+      <PageHeader title="错题本" subtitle="从筛选结果中随机抽题。答错 2 次及以上算反复答错。" />
+      {busy && (
+        <div className="rounded-lg bg-blue-50 p-4 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+          {exam
+            ? '模拟机考进行中，交卷后可查看错题本。'
+            : '请先暂存或提交当前练习，再开始错题重练。'}{' '}
+          <Link to="/practice" className="font-semibold underline">
+            返回练习
+          </Link>
+        </div>
+      )}
+      {exam ? null : loadError ? (
+        <AlertBanner type="danger">{loadError}</AlertBanner>
+      ) : loading ? (
+        <SurfaceCard className="flex min-h-[260px] items-center justify-center gap-3">
+          <Loader2 className="size-7 animate-spin text-primary" />
+          错题加载中…
+        </SurfaceCard>
+      ) : !list.total ? (
+        <SurfaceCard padding="p-8">
+          <EmptyState
+            icon={CuotiIcon}
+            title="错题本暂无题目"
+            description="继续练习，系统会自动收集你的错题。"
+            className="min-h-[300px]"
+            bareIcon
           />
-        </Field>
-
-        <div className="flex flex-wrap gap-3">
-          <ActionButton icon={Play} onClick={startPractice} disabled={loading} loading={loading}>
-            随机练错题
-          </ActionButton>
-          <ActionButton
-            variant="secondary"
-            icon={Trash2}
-            onClick={() => setClearDialogOpen(true)}
-            disabled={loading || total === 0}
-          >
-            清空
-          </ActionButton>
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-blue-50 px-4 py-3 text-sm font-semibold text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-        当前筛选：<span className="text-primary">{currentBankName}</span>，共{' '}
-        <span className="text-primary">{total}</span> 道错题
-      </div>
-    </ToolbarCard>
-
-    {loadError && <AlertBanner type="danger">{loadError}</AlertBanner>}
-
-    {loading && items.length === 0 ? (
-      <SurfaceCard className="flex min-h-[260px] items-center justify-center gap-3 text-gray-500">
-        <Loader2 className="size-7 animate-spin text-primary" />
-        <span className="font-semibold">错题加载中...</span>
-      </SurfaceCard>
-    ) : total === 0 ? (
-      <SurfaceCard padding="p-8">
-        <EmptyState
-          icon={CuotiIcon}
-          title="错题本暂无题目"
-          description="继续练习，系统会自动收集你的错题，帮助你针对性提升哦～"
-          className="min-h-[360px]"
-          bareIcon
-        />
-      </SurfaceCard>
-    ) : (
-      <div className="space-y-4">
-        <div className="grid gap-4">
-          <AnimatePresence>
-            {items.map((item) => (
-              <motion.article
-                key={item.questionId}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 10 }}
-                className="ui-card p-6"
+        </SurfaceCard>
+      ) : (
+        <SurfaceCard padding="p-0" className="overflow-hidden">
+          <NotebookFilters list={list}>
+            <div className="flex flex-wrap items-center gap-3">
+              {!busy && (
+                <>
+                  <label className="flex items-center gap-2 text-sm">
+                    练习题数
+                    <TextInput
+                      type="number"
+                      className="w-24"
+                      min={1}
+                      max={200}
+                      value={practiceCount}
+                      onChange={(e) => setPracticeCount(e.target.value)}
+                    />
+                  </label>
+                  {(!Number.isInteger(Number(practiceCount)) ||
+                    Number(practiceCount) < 1 ||
+                    Number(practiceCount) > 200) && (
+                    <span className="text-xs text-red-600">请输入 1～200 的整数</span>
+                  )}
+                  <ActionButton icon={Play} onClick={startPractice} disabled={!canStart}>
+                    随机练错题{canStart ? '（' + count + ' 题）' : ''}
+                  </ActionButton>
+                </>
+              )}
+              <ActionButton
+                variant="secondary"
+                icon={Trash2}
+                onClick={() => setClearIds(list.results.map((q) => q.questionId))}
+                disabled={removal.isPending || !list.results.length}
               >
-                <div className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1 space-y-4">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <TypeBadge
-                        type={item.question?.type}
-                        label={TYPE_LABELS[item.question?.type] || '题目'}
-                      />
-                      <span className="ml-auto rounded-xl bg-red-50 px-3 py-1 text-xs font-bold text-red-600">
-                        错 {item.wrongCount} 次 / 对 {item.correctCount} 次
-                      </span>
-                    </div>
-
-                    <div className="text-base font-semibold leading-8 text-gray-900 dark:text-gray-100">
-                      <CodeAwareText text={item.question?.content} />
-                    </div>
-
-                    {item.question?.analysis && (
-                      <div className="rounded-2xl bg-blue-50 px-4 py-3 text-sm text-gray-600 dark:bg-blue-900/20 dark:text-gray-300">
-                        <CodeAwareText
-                          text={item.question.analysis}
-                          className="bg-transparent p-0"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  <IconButton
-                    label="移除错题"
-                    icon={removingId === item.questionId ? Loader2 : Trash2}
-                    onClick={() => handleRemoveItem(item.questionId)}
-                    disabled={removingId === item.questionId}
-                    className="hover:bg-red-50 hover:text-danger dark:hover:bg-red-900/20"
-                  />
-                </div>
-              </motion.article>
+                移除筛选结果
+              </ActionButton>
+            </div>
+          </NotebookFilters>
+          {removal.isError && !clearIds && (
+            <AlertBanner type="danger">移除失败，请重试。</AlertBanner>
+          )}
+          <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+            {list.visible.map((item) => (
+              <li
+                key={item.questionId}
+                className="flex items-center gap-3 px-4 py-4 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              >
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 space-y-2 rounded-lg text-left"
+                  aria-label={'查看题目 ' + item.questionId + ' ' + item.bankName}
+                  onClick={() => setPreview(item.question)}
+                >
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+                    <span className="rounded-md bg-red-50 px-2 py-1 font-semibold text-red-700 dark:bg-red-950 dark:text-red-200">
+                      错 {item.wrongCount} 次 / 对 {item.correctCount} 次
+                    </span>
+                    <span>
+                      {item.subject || '未归类'} · {item.bankName}
+                    </span>
+                    <TypeBadge type={item.questionType} label={TYPE_LABELS[item.questionType]} />
+                    <span>ID {item.questionId}</span>
+                  </span>
+                  <span className="line-clamp-2 break-words text-[15px] font-medium leading-6">
+                    {imageSummary(item.content)}
+                  </span>
+                  <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-300">
+                    <span className="font-semibold text-primary">查看题目与解析</span>
+                    {item.date && <span>最近答错 · {localTime(item.date)}</span>}
+                  </span>
+                </button>
+                <IconButton
+                  label="移除错题"
+                  icon={Trash2}
+                  onClick={() => setClearIds([item.questionId])}
+                  disabled={removal.isPending}
+                  className="hover:bg-red-50 hover:text-danger dark:hover:bg-red-900/20"
+                />
+              </li>
             ))}
-          </AnimatePresence>
-        </div>
-
-        <Pagination
-          page={page}
-          totalPages={totalPages}
-          onPageChange={(next) => loadItems(selectedBankId, next)}
-        />
-      </div>
-    )}
-
-    <ConfirmDialog
-      open={clearDialogOpen}
-      onClose={() => setClearDialogOpen(false)}
-      onConfirm={handleClear}
-      title="清空错题本"
-      message={selectedBankId ? '确定要清空该题库下的全部错题吗？' : '确定要清空全部题库的错题吗？'}
-      confirmText="清空"
-      type="danger"
-      loading={loading}
-    />
-  </div>
-);
-
-export default WrongBookList;
+          </ul>
+          {list.pages > 1 && (
+            <div className="p-4">
+              <Pagination
+                page={list.page}
+                totalPages={list.pages}
+                onPageChange={(page) => {
+                  list.change({ page });
+                  top.current?.scrollIntoView({ block: 'start' });
+                }}
+              />
+            </div>
+          )}
+          <QuestionDetailSheet
+            question={preview}
+            open={!!preview}
+            onClose={() => setPreview(null)}
+          />
+        </SurfaceCard>
+      )}
+      <ConfirmDialog
+        open={!!clearIds}
+        onClose={() => {
+          setClearIds(null);
+          removal.reset();
+        }}
+        onConfirm={async () => {
+          if (clearIds?.length) await removal.mutateAsync(clearIds);
+        }}
+        title="从错题本移除"
+        message={
+          <>
+            {removal.isError
+              ? '移除失败，请重试。'
+              : '确定从错题本移除' +
+                (clearIds?.length === 1
+                  ? '这道题'
+                  : '筛选命中的全部 ' + clearIds?.length + ' 道题（含其他页）') +
+                '吗？题库原题、标记和答题日志都会保留。'}
+          </>
+        }
+        confirmText="确认移除"
+        type="danger"
+        loading={removal.isPending}
+      />
+    </div>
+  );
+}

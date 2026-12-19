@@ -1,0 +1,30 @@
+[[questions]]
+type = "单选题"
+content = "下列哪个数是偶数？"
+options = ["3", "4", "5", "7"]
+answer = "B"
+analysis = "4 能被 2 整除。"
+
+[[questions]]
+type = "多选题"
+content = "下列哪些数是质数？"
+options = ["2", "4", "5", "9"]
+answer = "A|C"
+analysis = "2 和 5 只有两个正因数。"
+
+[[questions]]
+type = "判断题"
+content = "0 是偶数。"
+answer = "正确"
+analysis = "0 可以写成 2 与整数 0 的乘积。"
+
+[[questions]]
+type = "填空题"
+content = "13 除以 5 的商是 ___，余数是 ___。"
+answer = "2|3"
+analysis = "13 = 5 × 2 + 3。"
+
+[[questions]]
+type = "简答题"
+content = "为什么 1 不是质数？"
+answer = "1 只有一个正因数，而质数恰好有两个正因数。"

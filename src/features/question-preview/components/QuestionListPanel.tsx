@@ -358,7 +358,11 @@ const QuestionListPanel = ({
                             答案：
                           </span>
                           <span className="font-bold text-green-700 dark:text-green-300">
-                            {q.answer}
+                            {q.answer?.includes('![') ? (
+                              <CodeAwareText text={q.answer} />
+                            ) : (
+                              q.answer
+                            )}
                           </span>
                         </div>
                         {q.analysis && (

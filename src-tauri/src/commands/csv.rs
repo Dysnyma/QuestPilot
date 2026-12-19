@@ -50,14 +50,13 @@ pub fn csv_download_template(window: WebviewWindow) -> Result<serde_json::Value,
 #[tauri::command(rename_all = "camelCase")]
 #[tracing::instrument(err)]
 pub fn csv_parse_file(file_path: String) -> Result<serde_json::Value, AppError> {
-    let content = fs::read_to_string(Path::new(&file_path))
-        .map_err(|e| AppError::Config(format!("读取 CSV 文件失败: {e}")))?;
+    let content = crate::database::images::read_document(Path::new(&file_path)).map_err(AppError::Config)?;
     serde_json::to_value(csv_tools::parse_csv_content(content.as_str())?)
         .map_err(|e| AppError::Config(format!("序列化 CSV 解析结果失败: {e}")))
 }
 
 #[tauri::command(rename_all = "camelCase")]
-#[tracing::instrument(skip(app), err)]
+#[tracing::instrument(skip(app, questions), err)]
 pub fn csv_import(
     app: AppHandle,
     bank_id: i64,

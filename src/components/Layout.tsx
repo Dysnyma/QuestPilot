@@ -1,4 +1,4 @@
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Bookmark } from 'lucide-react';
 import React, { useState, useEffect, useCallback, type FC } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
@@ -123,6 +123,7 @@ const Layout: FC = () => {
     { path: '/practice', label: '练习与机考', icon: SidebarPracticeIcon },
     { path: '/practice-stats', label: '学习统计', icon: BarChart3 },
     { path: '/wrong-book', label: '错题本', icon: SidebarWrongBookIcon },
+    { path: '/marked', label: '标记本', icon: Bookmark },
     { path: '/import', label: '题目导入', icon: SidebarAiImportIcon },
     { path: '/ai-chat', label: 'AI问答', icon: SidebarAiChatIcon },
     { path: '/settings', label: '系统设置', icon: SidebarSettingsIcon },
@@ -170,11 +171,12 @@ const Layout: FC = () => {
             )}
           </div>
 
-          <nav className="flex-1 space-y-2 px-3 py-4">
+          <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-4">
             {navItems.map((item) => (
               <NavLink
                 key={item.path}
                 to={item.path}
+                title={isSidebarOpen ? undefined : item.label}
                 className={({ isActive }) =>
                   cn(
                     'group relative flex h-12 items-center gap-3 rounded-2xl px-4 text-sm font-semibold transition-all duration-200',
@@ -191,11 +193,7 @@ const Layout: FC = () => {
                     {isSidebarOpen && (
                       <span className="animate-fade-in whitespace-nowrap">{item.label}</span>
                     )}
-                    {!isSidebarOpen && (
-                      <span className="pointer-events-none absolute left-full ml-3 rounded-xl bg-gray-900 px-3 py-2 text-xs font-semibold text-white opacity-0 shadow-popover transition-opacity group-hover:opacity-100">
-                        {item.label}
-                      </span>
-                    )}
+                    {!isSidebarOpen && <span className="sr-only">{item.label}</span>}
                   </>
                 )}
               </NavLink>

@@ -20,6 +20,7 @@ import type {
   ApiConfig,
   ApiConnectionResult,
   AnalyticsFilter,
+  MarkedQuestion,
   LearningHistoryScope,
   PracticeAnalytics,
   TodayReviewItem,
@@ -109,6 +110,9 @@ const questionPayload = (data: CreateQuestionInput): QuestionPayload => {
 };
 
 // ==================== 题库 API ====================
+
+export const getQuestionImage = (digest: string) =>
+  invokeTauriCommand<string>('question_image_get', { digest });
 
 export const getQuestionSubjects = () => invokeTauriCommand<string[]>('question_bank_get_subjects');
 
@@ -229,6 +233,9 @@ export const selectCsvFile = async (): Promise<FileSelectionResult> => {
 export const parseCsvFile = async (filePath: string): Promise<ParseResult> => {
   return invokeTauriCommand('csv_parse_file', { filePath });
 };
+
+export const selectJsonFile = async (): Promise<FileSelectionResult> =>
+  normalizeFileSelectionResult(await invokeTauriCommand('json_select_file'));
 
 export const selectTomlFile = async (): Promise<FileSelectionResult> => {
   return normalizeFileSelectionResult(await invokeTauriCommand('toml_select_file'));
@@ -552,6 +559,9 @@ export const clearWrongBook = async (bankId?: number | null): Promise<{ success:
   return invokeTauriCommand('wrong_book_clear', { bankId });
 };
 
+export const removeFilteredWrongQuestions = (questionIds: number[]) =>
+  invokeTauriCommand<void>('wrong_book_remove_filtered', { questionIds });
+
 // ==================== 默认导出 ====================
 
 export default {
@@ -709,6 +719,9 @@ export const acknowledgePracticeRestore = (receipt: string) =>
   invokeTauriCommand<void>('acknowledge_practice_restore', { receipt });
 
 export const getTodayReview = () => invokeTauriCommand<TodayReviewItem[]>('stats_get_today_review');
+
+export const getMarkedQuestions = (drafts: [string, number][]) =>
+  invokeTauriCommand<MarkedQuestion[]>('stats_get_marked_questions', { drafts });
 
 export const clearLearningHistory = (scope: LearningHistoryScope) =>
   invokeTauriCommand<void>('practice_clear_learning_history', { scope });

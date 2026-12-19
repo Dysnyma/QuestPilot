@@ -74,7 +74,7 @@ type QuestionBodyProps = Pick<PracticeState, 'handleFillAnswer' | 'toggleMultipl
   submitted: boolean;
   showResult: boolean;
   handleAnswer: (questionId: number, answer: string) => void;
-  onCheck?: (questionId: number) => void;
+  onCheck?: (...args: Parameters<PracticeState['checkAnswer']>) => void;
   automaticFeedback: boolean;
   studying: boolean;
   manualReview: boolean;
@@ -321,7 +321,7 @@ const PracticeQuestionBody = memo(function PracticeQuestionBody({
             disabled={!answered}
             aria-disabled={submitted || undefined}
             onClick={() => {
-              if (!submitted) onCheck(question.id);
+              if (!submitted) onCheck(question, answer);
             }}
           >
             {submitted ? '已检查' : '检查本题'}

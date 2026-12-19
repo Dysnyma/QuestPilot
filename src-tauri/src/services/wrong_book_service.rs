@@ -79,6 +79,14 @@ impl WrongBookService {
         Ok(())
     }
 
+    pub fn remove_filtered(&self, ids: &[i64]) -> Result<(), AppError> {
+        if ids.is_empty() || ids.iter().any(|id| *id <= 0) {
+            return Err(AppError::Database("请选择有效的错题".into()));
+        }
+        self.repo.remove_filtered(ids)?;
+        Ok(())
+    }
+
     /// 手动移除单道错题。
     pub fn remove_item(&self, question_id: i64) -> Result<(), AppError> {
         self.repo.remove_item(question_id)?;

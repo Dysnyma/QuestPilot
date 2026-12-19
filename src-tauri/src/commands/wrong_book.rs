@@ -77,6 +77,11 @@ pub fn wrong_book_update_from_practice(
 }
 
 #[tauri::command(rename_all = "camelCase")]
+pub fn wrong_book_remove_filtered(app: AppHandle, question_ids: Vec<i64>) -> Result<(), AppError> {
+    WrongBookService::new(open_store(&app)?).remove_filtered(&question_ids)
+}
+
+#[tauri::command(rename_all = "camelCase")]
 #[tracing::instrument(skip(app), err)]
 pub fn wrong_book_remove_item(
     app: AppHandle,

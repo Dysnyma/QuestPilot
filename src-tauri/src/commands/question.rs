@@ -42,7 +42,7 @@ fn paginated_questions(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-#[tracing::instrument(skip(app), err)]
+#[tracing::instrument(skip(app, data), err)]
 pub fn question_create(
     app: AppHandle,
     data: database::CreateQuestionInput,
@@ -52,7 +52,7 @@ pub fn question_create(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-#[tracing::instrument(skip(app), err)]
+#[tracing::instrument(skip(app, questions), err)]
 pub fn question_create_batch(
     app: AppHandle,
     bank_id: i64,
@@ -111,7 +111,7 @@ pub async fn question_get_review_questions(
 }
 
 #[tauri::command(rename_all = "camelCase")]
-#[tracing::instrument(skip(app), err)]
+#[tracing::instrument(skip(app, data), err)]
 pub fn question_update(
     app: AppHandle,
     id: i64,

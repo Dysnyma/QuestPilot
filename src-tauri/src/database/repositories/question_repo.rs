@@ -36,14 +36,16 @@ impl QuestionRepository {
             return Err("题库不存在".to_string());
         }
         validate_question(&question)?;
-        let options_json = options_to_json(&question.options)?;
+        let mut question = question;
         let sub_questions_json = json_value_to_text(&question.sub_questions)?;
         let source_meta_json = json_value_to_text(&question.source_meta)?;
         let tags_json = json_value_to_text(&question.tags)?;
-        self.store.with_connection(|conn| {
+        self.store.with_transaction(|conn| {
             if !bank_exists(conn, bank_id)? {
                 return Err("题库不存在".to_string());
             }
+            crate::database::images::persist(conn, &mut question)?;
+            let options_json = options_to_json(&question.options)?;
             conn.execute(
                 "INSERT INTO questions \
                    (bank_id, type, content, code, options, answer, analysis, sub_questions, \
@@ -136,7 +138,8 @@ impl QuestionRepository {
                                  datetime('now'), datetime('now'))",
                     )
                     .map_err(|e| format!("准备题目写入失败: {e}"))?;
-                for q in &valid_questions {
+                for q in &mut valid_questions {
+                    crate::database::images::persist(tx, q)?;
                     stmt.execute(params![
                         bank_id,
                         q.r#type.as_str(),
@@ -253,15 +256,17 @@ impl QuestionRepository {
         question: CreateQuestionInput,
     ) -> Result<Option<Question>, String> {
         validate_question(&question)?;
-        let options_json = options_to_json(&question.options)?;
+        let mut question = question;
         let sub_questions_json = json_value_to_text(&question.sub_questions)?;
         let source_meta_json = json_value_to_text(&question.source_meta)?;
         let tags_json = json_value_to_text(&question.tags)?;
-        self.store.with_connection(|conn| {
+        self.store.with_transaction(|conn| {
             let existing = find_question_by_id(conn, id)?;
             if existing.is_none() {
                 return Ok(None);
             }
+            crate::database::images::persist(conn, &mut question)?;
+            let options_json = options_to_json(&question.options)?;
             conn.execute(
                 "UPDATE questions \
                  SET type = ?1, content = ?2, code = COALESCE(?3, code), options = ?4, answer = ?5, \

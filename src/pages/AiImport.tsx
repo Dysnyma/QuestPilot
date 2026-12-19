@@ -1,3 +1,4 @@
+import { imageMarkers } from '../lib/questionImages';
 import { useEffect, useRef } from 'react';
 import { Code, File, FileText, Save, Trash2, Wand2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -135,20 +136,23 @@ const AiImport = () => {
     handleImport,
     handleClear,
     handleJsonParse,
+    handleSelectJsonFile,
+    handleSelectTomlFile,
     handleTomlParse,
     handleModeChange,
   } = useAiImport(editorRef);
 
   const currentInput = mode === 'ai' ? inputText : mode === 'json' ? jsonInput : tomlInput;
+  const editor = imageMarkers(currentInput);
   const currentPlaceholder =
     mode === 'ai' ? AI_PLACEHOLDER : mode === 'json' ? JSON_PLACEHOLDER : TOML_PLACEHOLDER;
   const currentTitle =
     mode === 'ai' ? '输入题目文本' : mode === 'json' ? '输入 JSON 数据' : '输入 TOML 数据';
   const currentSupportText =
     mode === 'toml'
-      ? '拖拽 .toml 文件到窗口自动解析；也可粘贴文本'
+      ? '拖入 .toml 文件即可解析。题图写作 ![题图](images/图1.png)，图片文件夹与题库放在一起。'
       : mode === 'json'
-        ? '拖拽 .json 文件到窗口自动解析；也可粘贴文本'
+        ? '拖入 .json 文件即可解析。题图写作 ![题图](images/图1.png)，图片文件夹与题库放在一起。'
         : mode === 'ai'
           ? '拖拽 .md / .txt 文件到窗口自动解析；也可粘贴文本'
           : '支持单选、多选、判断、填空、简答题';
@@ -200,8 +204,8 @@ const AiImport = () => {
             <JsonEditorPanel
               title={currentTitle}
               supportText={currentSupportText}
-              value={currentInput}
-              onChange={(e) => handleEditorChange(e.target.value)}
+              value={editor.visible}
+              onChange={(e) => handleEditorChange(editor.expand(e.target.value))}
               placeholder={currentPlaceholder}
               className={
                 draggingOverEditor
@@ -211,6 +215,16 @@ const AiImport = () => {
             />
 
             <div className="flex flex-wrap gap-3">
+              {mode !== 'ai' && (
+                <ActionButton
+                  variant="secondary"
+                  icon={File}
+                  disabled={parsing || importing}
+                  onClick={mode === 'json' ? handleSelectJsonFile : handleSelectTomlFile}
+                >
+                  选择文件
+                </ActionButton>
+              )}
               {mode === 'ai' ? (
                 <ActionButton
                   icon={Wand2}

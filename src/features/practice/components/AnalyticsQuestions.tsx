@@ -1,3 +1,4 @@
+import { imageSummary } from '../../../lib/questionImages';
 import { Fragment, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -192,8 +193,9 @@ export default function AnalyticsQuestions({
                               />
                               <span className="min-w-0">
                                 <span className="line-clamp-2 break-words font-semibold">
-                                  {question.content.replace(/\s+/g, ' ').slice(0, 120) ||
-                                    '题目快照'}
+                                  {imageSummary(question.content)
+                                    .replace(/\s+/g, ' ')
+                                    .slice(0, 120) || '题目快照'}
                                 </span>
                                 <span className="analytics-muted mt-0.5 block break-words text-[0.8125rem]">
                                   {bankNames.get(question.bankId) ?? '题库 ' + question.bankId} ·{' '}

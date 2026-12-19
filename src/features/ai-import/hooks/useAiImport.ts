@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import api from '../../../api';
+import api, { selectJsonFile } from '../../../api';
 import type { CreateQuestionInput, ImportResult, ParseError, QuestionType } from '../../../api';
 import { countFillBlanks } from '../../../lib/fillBlank';
 import { useQuestionBanks } from '../../../contexts/QuestionBankContext';
@@ -47,6 +47,8 @@ const JSON_TYPE_MAP: Record<string, QuestionType> = {
   简答题: 'short',
   简答: 'short',
   short: 'short',
+  编程题: 'coding',
+  coding: 'coding',
 };
 
 export const useAiImport = (dropZoneRef?: RefObject<HTMLElement>) => {
@@ -379,6 +381,16 @@ export const useAiImport = (dropZoneRef?: RefObject<HTMLElement>) => {
     [setJsonInput, parseJsonText],
   );
 
+  const handleSelectJsonFile = async () => {
+    setError(null);
+    try {
+      const result = await selectJsonFile();
+      if (result.success && result.filePath) await loadJsonFilePath(result.filePath);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '选择 JSON 文件失败');
+    }
+  };
+
   const handleTomlFileParse = async () => {
     if (!tomlFile) {
       setError('请先选择 TOML 文件');
@@ -543,6 +555,7 @@ export const useAiImport = (dropZoneRef?: RefObject<HTMLElement>) => {
     handleImport,
     handleClear,
     handleJsonParse,
+    handleSelectJsonFile,
     handleTomlParse,
     handleSelectTomlFile,
     handleTomlFileParse,

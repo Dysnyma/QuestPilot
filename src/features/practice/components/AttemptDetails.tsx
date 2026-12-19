@@ -1,3 +1,4 @@
+import { imageSummary } from '../../../lib/questionImages';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
@@ -164,7 +165,7 @@ export default function AttemptDetails({
                 </span>
               )}
               <span className="block truncate text-slate-500 dark:text-slate-400">
-                {row.snapshot.content}
+                {imageSummary(row.snapshot.content)}
               </span>
             </span>
             <span

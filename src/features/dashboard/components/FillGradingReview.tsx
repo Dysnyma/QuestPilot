@@ -1,3 +1,4 @@
+import { imageSummary } from '../../../lib/questionImages';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { QuestionBank } from '../../../api';
@@ -18,7 +19,7 @@ export default function FillGradingReview({ banks }: { banks: QuestionBank[] }) 
             className="flex flex-wrap items-center justify-between gap-2 py-2.5"
           >
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 break-words text-sm">{report.content}</p>
+              <p className="line-clamp-2 break-words text-sm">{imageSummary(report.content)} </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {banks.find((bank) => bank.id === report.bankId)?.name ?? '原题库'}
               </p>

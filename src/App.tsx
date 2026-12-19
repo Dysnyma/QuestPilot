@@ -22,6 +22,7 @@ const PracticeAnalytics = lazy(() => import('./pages/PracticeAnalytics'));
 const PracticeAttempt = lazy(() => import('./pages/PracticeAttempt'));
 const PracticeHistory = lazy(() => import('./pages/PracticeHistory'));
 const WrongBook = lazy(() => import('./pages/WrongBook'));
+const MarkedQuestions = lazy(() => import('./pages/MarkedQuestions'));
 const QuestionPreview = lazy(() => import('./pages/QuestionPreview'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AiChat = lazy(() => import('./pages/AiChat'));
@@ -97,6 +98,7 @@ function App() {
                     />
                     <Route path="practice-history/:bankId" element={lazyRoute(PracticeHistory)} />
                     <Route path="wrong-book" element={lazyRoute(WrongBook)} />
+                    <Route path="marked" element={lazyRoute(MarkedQuestions)} />
                     <Route path="question-preview" element={lazyRoute(QuestionPreview)} />
                     <Route path="ai-chat" element={lazyRoute(AiChat)} />
                     <Route path="settings" element={lazyRoute(Settings)} />

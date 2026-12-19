@@ -18,6 +18,11 @@ fn initialize_tables(connection: &Connection) -> Result<(), String> {
             "
             PRAGMA foreign_keys = ON;
 
+            CREATE TABLE IF NOT EXISTS question_images (
+              digest TEXT PRIMARY KEY NOT NULL CHECK(length(digest) = 64),
+              bytes BLOB NOT NULL CHECK(length(bytes) BETWEEN 1 AND 8388608)
+            );
+
             CREATE TABLE IF NOT EXISTS schema_migrations (
               version INTEGER PRIMARY KEY,
               name TEXT NOT NULL,

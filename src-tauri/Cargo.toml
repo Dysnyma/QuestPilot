@@ -16,6 +16,8 @@ portable = []
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.22"
+sha2 = "0.10"
 csv = "1"
 dom_query = "0.27"
 regex = "1"
@@ -36,4 +38,3 @@ url = "2"
 [target.'cfg(windows)'.dependencies]
 winapi = { version = "0.3", features = ["shellapi", "winuser", "wingdi", "windef"] }
 png = "0.17"
-base64 = "0.22"

@@ -354,6 +354,18 @@ export interface AnalyticsQuestion {
   recovered: number;
 }
 
+export interface MarkedQuestion {
+  questionId: number;
+  bankId: number;
+  subject: string | null;
+  bankName: string;
+  questionType: QuestionType;
+  content: string;
+  submitted: number;
+  drafts: number;
+  lastSubmission: string | null;
+}
+
 export interface TodayReviewItem {
   questionId: number;
   subject: string | null;

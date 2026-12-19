@@ -58,6 +58,10 @@ const CsvImport = () => {
         }
       />
 
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        需要配图时，在单元格里写入 <code>![题图](images/图1.png)</code>，将 images 文件夹放在 CSV
+        文件旁。
+      </p>
       {errorMessage && uploadStatus !== 'error' && (
         <AlertBanner type="danger" title="操作失败" className="items-center">
           <div className="flex items-center gap-3">

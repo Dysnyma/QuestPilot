@@ -1,3 +1,4 @@
+import { imageSummary } from '../../../lib/questionImages';
 import { useLayoutEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { SelfAssessment } from '../../../api/types';
@@ -113,7 +114,9 @@ export default function PracticeReviewList({
                   第 {number} 题
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{question.content}</span>
+                  <span className="block truncate text-sm font-medium">
+                    {imageSummary(question.content)}
+                  </span>
                   <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-500 dark:text-slate-300">
                     <span>{TYPE_LABELS[question.type]}</span>
                     {state.practiceScope?.merge && (

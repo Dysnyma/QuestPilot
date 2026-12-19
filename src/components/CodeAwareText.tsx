@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
+import { memo, type ReactNode } from 'react';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import { QuestionImage } from './QuestionImage';
+import { localImage } from '../lib/questionImages';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
@@ -30,6 +32,7 @@ type MarkdownComponentProps = {
  * `questions.code`（独立高亮渲染）；题干中的行内代码直接用反引号。
  */
 const markdownComponents = {
+  img: ({ src, alt }: { src?: string; alt?: string }) => <QuestionImage src={src} alt={alt} />,
   p: ({ children, className }: MarkdownComponentProps) => (
     <p className={cn('mb-1.5 last:mb-0', className)}>{children}</p>
   ),
@@ -78,7 +81,7 @@ const markdownComponents = {
   ),
 };
 
-const CodeAwareText = ({ text, className }: CodeAwareTextProps) => {
+const CodeAwareText = memo(function CodeAwareText({ text, className }: CodeAwareTextProps) {
   if (text == null || text === '') return null;
 
   const value = String(text);
@@ -86,6 +89,9 @@ const CodeAwareText = ({ text, className }: CodeAwareTextProps) => {
   return (
     <span className={cn('break-words leading-relaxed', className)}>
       <ReactMarkdown
+        urlTransform={(url, key) =>
+          key === 'src' && localImage(url) ? url : defaultUrlTransform(url)
+        }
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex, rehypeHighlight]}
         components={markdownComponents}
@@ -94,6 +100,6 @@ const CodeAwareText = ({ text, className }: CodeAwareTextProps) => {
       </ReactMarkdown>
     </span>
   );
-};
+});
 
 export default CodeAwareText;

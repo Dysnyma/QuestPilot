@@ -11,7 +11,7 @@ use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 use crate::database::{
-    normalize_bank_category, repositories::helpers::add_operation_log, CreateQuestionInput, DatabaseStore, ImportResult,
+    images, normalize_bank_category, repositories::helpers::add_operation_log, CreateQuestionInput, DatabaseStore, ImportResult,
 };
 
 /// 学习通卷面题型 → 内部题型代码。
@@ -84,11 +84,19 @@ fn node_content(node: &NodeRef<'_>) -> String {
         "script" | "style" | "template" | "input" => String::new(),
         "br" => "\n\n".into(),
         "img" => {
-            if node.has_class("ans-latex-moudle") {
+            if node.has_class("ans-latex-moudle") && node.attr("data").is_some_and(|d| !d.is_empty()) {
                 return node.attr("data").map(|data| format!("${}$", decode_formula(&data))).unwrap_or_default();
             }
-            // Keep alternative text without loading remote images.
-            node.attr("alt").map(|text| text.to_string()).unwrap_or_default()
+            for attr in ["src", "data-src", "data-original", "data-actualsrc"] {
+                if let Some(src) = node.attr(attr).filter(|s| s.starts_with("data:image/")) {
+                    let src = src.split_whitespace().collect::<String>();
+                    if images::is_supported(&src) {
+                        return format!("![题图]({src})");
+                    }
+                }
+            }
+            let alt = node.attr("alt").unwrap_or_default();
+            format!("【图片未导入】{alt}")
         }
         "pre" => {
             let text = node.text();
@@ -115,7 +123,7 @@ fn render_table(table: &NodeRef<'_>) -> String {
         row.children()
             .iter()
             .filter(|cell| matches!(cell.node_name().as_deref(), Some("td" | "th")))
-            .map(|cell| cell.formatted_text().split_whitespace().collect::<Vec<_>>().join(" ").replace('|', "\\|"))
+            .map(|cell| node_content(cell).split_whitespace().collect::<Vec<_>>().join(" ").replace('|', "\\|"))
             .collect::<Vec<_>>()
     };
     let Some(header) = rows.next().map(cells).filter(|cells| !cells.is_empty()) else {
@@ -273,11 +281,12 @@ pub fn parse_answer_html(html: &str) -> Result<HashMap<String, String>, String> 
 }
 
 fn matching_text(value: &str) -> String {
-    value.chars().filter(|ch| !ch.is_whitespace() && *ch != '`').collect()
+    images::for_matching(value).chars().filter(|ch| !ch.is_whitespace() && *ch != '`').collect()
 }
 
 fn verified_answer(question: &ChaoxingQuestion, entry: &AnswerEntry) -> Option<String> {
     let raw = entry.answer.trim();
+    if raw.contains("【图片未导入】") || (question.r#type == "fill" && raw.contains("![题图](")) { return None; }
     if raw.is_empty() { return None; }
     match question.r#type.as_str() {
         "single" | "multiple" => {
@@ -293,6 +302,7 @@ fn verified_answer(question: &ChaoxingQuestion, entry: &AnswerEntry) -> Option<S
                     options.iter().find(|option| option["id"] == key)?["id"].as_str()?
                 } else {
                     let target = matching_text(entry.options.get(&key)?);
+                    if target.contains("【图片未导入】") { return None; }
                     let mut matches = options.iter().filter(|option| option["text"].as_str()
                         .is_some_and(|text| matching_text(text) == target));
                     let first = matches.next()?;
@@ -331,6 +341,14 @@ fn merge_questions(
 
     for q in parsed {
         let entry = answers.get(&q.source_qid);
+        if q.content.contains("【图片未导入】")
+            || q.options.as_ref().and_then(|v| v.as_array()).is_some_and(|opts|
+                opts.iter().any(|o| o["text"].as_str().is_some_and(|s| s.contains("【图片未导入】"))))
+            || entry.is_some_and(|e| e.answer.contains("【图片未导入】")
+                || e.analysis.as_deref().is_some_and(|a| a.contains("【图片未导入】")))
+        {
+            warnings.push(format!("第 {} 题有图片未导入，请检查配套图片文件或改用内嵌图片的网页。", q.number));
+        }
         let answer = entry.and_then(|entry| verified_answer(&q, entry));
         let pending = answer.is_none();
         if pending {
@@ -446,7 +464,7 @@ pub fn supplement_answers(
             };
             let source = if entry.reference { "reference" } else { "official" };
             let current_source = metadata["answer_source"].as_str();
-            if current == proposed && current_source == Some(source) {
+            if current == images::for_matching(&proposed) && current_source == Some(source) {
                 report.unchanged += 1;
                 continue;
             }
@@ -471,7 +489,9 @@ pub fn supplement_answers(
                     "UPDATE questions SET answer = ?1, analysis = COALESCE(?2, analysis),
                         source_meta = json_remove(json_set(source_meta, '$.answer_source', ?3), '$.pending_answer'),
                         updated_at = datetime('now') WHERE id = ?4 AND bank_id = ?5",
-                    params![change.proposed, change.analysis, change.source, change.question_id, bank_id],
+                    params![images::persist_text(tx, &change.proposed)?,
+                        change.analysis.as_deref().map(|s| images::persist_text(tx, s)).transpose()?,
+                        change.source, change.question_id, bank_id],
                 ).map_err(|error| error.to_string())?;
                 report.updated += 1;
             }
@@ -518,7 +538,7 @@ pub fn import_chaoxing_htm(
         _ => HashMap::new(),
     };
 
-    let (inputs, answered, mut warnings) = merge_questions(parsed, &answers);
+    let (mut inputs, answered, mut warnings) = merge_questions(parsed, &answers);
     let pending_answer = inputs.len() - answered;
 
     let (bank_id, inserted) = store.with_transaction(|tx| {
@@ -534,7 +554,8 @@ pub fn import_chaoxing_htm(
             let mut stmt = tx
                 .prepare(INSERT_QUESTION_SQL)
                 .map_err(|e| format!("准备题目写入失败: {e}"))?;
-            for q in &inputs {
+            for q in &mut inputs {
+                images::persist(tx, q)?;
                 stmt.execute(params![
                     bank_id,
                     q.r#type.as_str(),

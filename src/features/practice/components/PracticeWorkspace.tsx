@@ -403,9 +403,10 @@ const PracticeWorkspace = ({
                 const subjective = question.type === 'short' || question.type === 'coding';
                 const groupStart =
                   merged && !single && questions[index - 1]?.type !== question.type;
-                const sourceBank = merged
-                  ? (bankNames.get(question.bankId) ?? '题库 #' + question.bankId)
-                  : undefined;
+                const sourceBank =
+                  merged || state.studyMode === 'review' || state.practiceScope?.wrongQuestionIds
+                    ? (bankNames.get(question.bankId) ?? '题库 #' + question.bankId)
+                    : undefined;
                 const reported = fillReports.some((report) => report.questionId === question.id);
                 return (
                   <article
@@ -448,7 +449,8 @@ const PracticeWorkspace = ({
                       showResult={reveal}
                       onCheck={
                         autoAdvance
-                          ? (id) => advanceAfterCorrect(id, state.checkAnswer(id))
+                          ? (item, answer) =>
+                              advanceAfterCorrect(item.id, state.checkAnswer(item, answer))
                           : feedback
                             ? state.checkAnswer
                             : undefined

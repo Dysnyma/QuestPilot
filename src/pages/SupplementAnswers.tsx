@@ -1,3 +1,4 @@
+import CodeAwareText from '../components/CodeAwareText';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -119,11 +120,21 @@ export default function SupplementAnswers() {
                     <strong>{row.number ? '第 ' + row.number + ' 题' : row.sourceId}</strong>
                     {row.current && (
                       <span className="block break-words">
-                        {sourceLabel(row.currentSource)} · {row.current}
+                        {sourceLabel(row.currentSource)} ·{' '}
+                        {row.current.includes('![') ? (
+                          <CodeAwareText text={row.current} />
+                        ) : (
+                          row.current
+                        )}
                       </span>
                     )}
                     <span className="block whitespace-pre-wrap break-words">
-                      {sourceLabel(row.source)} · {row.proposed}
+                      {sourceLabel(row.source)} ·{' '}
+                      {row.proposed.includes('![') ? (
+                        <CodeAwareText text={row.proposed} />
+                      ) : (
+                        row.proposed
+                      )}
                     </span>
                   </span>
                 </label>

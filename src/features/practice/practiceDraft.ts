@@ -9,6 +9,7 @@ export const PRACTICE_QUESTION_TYPES = Object.keys(TYPE_LABELS) as QuestionType[
 
 export type PracticeScope = {
   questionTypes?: QuestionType[];
+  wrongQuestionIds?: number[];
   merge?: { subject: string; bankIds: number[] };
 };
 
@@ -58,6 +59,9 @@ export type PracticeDraftState = { active: PracticeDraft | null; parked: Practic
 export type PracticeBackupProgress = PracticeDraftState & { positions: Record<string, number> };
 type StoredPracticeDrafts = Partial<PracticeBackupProgress> & { restoredReceipt?: string };
 const DRAFTS_KEY = 'questpilot.practice-drafts';
+const DRAFT_SAVE_INTERVAL_MS = 500;
+let pendingDraft: PracticeDraftState | undefined;
+let draftSaveTimer: number | undefined;
 
 export const EXAM_DRAFT_KEY = 'questpilot.exam-draft';
 export const PENDING_ATTEMPT_KEY = 'questpilot.pending-attempt';
@@ -162,6 +166,7 @@ function normalizeDraft(draft: Partial<PracticeDraft> | null): PracticeDraft | n
 }
 
 export function readPracticeDrafts(): PracticeDraftState {
+  if (pendingDraft) return pendingDraft;
   try {
     const stored = localStorage.getItem(DRAFTS_KEY);
     if (stored !== null) {
@@ -196,6 +201,26 @@ export function writePracticeDrafts(state: PracticeDraftState) {
   }
   const { positions, restoredReceipt } = previous ?? {};
   localStorage.setItem(DRAFTS_KEY, JSON.stringify({ ...state, positions, restoredReceipt }));
+  pendingDraft = undefined;
+  window.clearTimeout(draftSaveTimer);
+  draftSaveTimer = undefined;
+}
+
+export function flushPracticeDraft() {
+  window.clearTimeout(draftSaveTimer);
+  draftSaveTimer = undefined;
+  if (!pendingDraft) return;
+  try {
+    writePracticeDrafts(pendingDraft);
+  } catch (error) {
+    console.error('保存练习进度失败:', error);
+  }
+}
+
+export function schedulePracticeDraft(state: PracticeDraftState) {
+  pendingDraft = state;
+  // Save periodically during continuous typing as well as after short bursts.
+  draftSaveTimer ??= window.setTimeout(flushPracticeDraft, DRAFT_SAVE_INTERVAL_MS);
 }
 
 export const readPracticeDraft = () => readPracticeDrafts().active;
