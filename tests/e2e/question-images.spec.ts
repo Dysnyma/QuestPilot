@@ -30,7 +30,9 @@ test('选择 JSON 文件，预览大图后将完整图片交给批量导入', as
   await expect(page.getByAltText('示意图')).toBeVisible();
   await page.getByRole('combobox').selectOption('1');
   await page.getByRole('button', { name: /导入到题库/ }).click();
-  const [call] = await readTauriInvocations(page, 'question_create_batch');
+  const calls = () => readTauriInvocations(page, 'question_create_batch');
+  await expect.poll(calls).toHaveLength(1);
+  const [call] = await calls();
   expect(call.args.questions).toMatchObject([item]);
 });
 
@@ -77,6 +79,7 @@ test('手动录入支持选图、粘贴和删除，保留题干', async ({ page 
   await page.goto('/#/manual-entry');
   const stem = page.getByPlaceholder('在此输入题干内容...');
   await stem.fill('观察');
+  await stem.press('End');
   await page
     .locator('input[type=file]')
     .first()
@@ -89,6 +92,8 @@ test('手动录入支持选图、粘贴和删除，保留题干', async ({ page 
   await expect(page.getByAltText('题图')).toBeVisible();
   await page.getByRole('button', { name: '删除图片 1' }).click();
   await expect(stem).toHaveValue('观察');
+  // Removing the previous image moved focus to its button. Choose the paste position explicitly.
+  await stem.press('End');
   await stem.evaluate((element, data) => {
     const clipboardData = new DataTransfer();
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));

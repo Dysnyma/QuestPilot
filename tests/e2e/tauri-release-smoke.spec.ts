@@ -105,7 +105,7 @@ test.describe('Tauri 发布闸门 smoke harness', () => {
 
     await expect(await readTauriInvocations(page, 'window_minimize')).toHaveLength(1);
     await expect(await readTauriInvocations(page, 'window_maximize')).toHaveLength(1);
-    await expect(await readTauriInvocations(page, 'window_close')).toHaveLength(1);
+    await expect.poll(() => readTauriInvocations(page, 'window_close')).toHaveLength(1);
     await expect((await readTauriInvocations(page, 'window_is_maximized')).length).toBeGreaterThan(
       1,
     );
